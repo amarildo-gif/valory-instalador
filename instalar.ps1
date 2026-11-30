@@ -49,7 +49,7 @@ $Catalogo = @(
     @{ Nome = 'Complemento do dashboard';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'complemento' }
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
-    @{ Nome = 'Atalho do suporte remoto';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'suporte'; Pendente = 'Suporte sem ninguém no computador: entre em remotedesktop.google.com/access com a conta da empresa e crie o PIN' }
+    @{ Nome = 'Suporte remoto (RustDesk)';         Grupo = 'Valory';                   Icone = 'rustdesk';      Tipo = 'suporte'; Arquivo = 'rustdesk-1.5.3-x86_64.exe' }
     # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
     # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
     # subido no release "instaladores" e ganhar uma linha em $Grandes.
@@ -82,6 +82,8 @@ $Grandes = @{
     'extras\FSResizerSetup44.exe' = @{ Nome = 'FSResizerSetup44.exe';        Sha256 = '3D82794FF316CE7BFFB8B0C4ED6FA18BBE46840040473AEFFED68D0E4D44198A' }
     'extras\DWG trueView.exe'     = @{ Nome = 'DWG-TrueView.exe';            Sha256 = '7F3EE5470C41A0713A45A8AD12BE79239838B943F5E5742B222D1D560D721FCA' }
     $ZipToken                     = @{ Nome = 'SafeNet-10.9.4482.0-x64.zip'; Sha256 = '570FDC4058CC85AB2C4579B4563E97E60E9FCFFD271DE57E52927D08A203A460' }
+    # RustDesk vem direto do GitHub oficial deles (Url), nao do nosso release
+    'extras\rustdesk-1.5.3-x86_64.exe' = @{ Url = 'https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.exe'; Sha256 = '523BA0EFBF62A21739961B62C7DAAFFB44D3DA86139C546B364FD4E1333ED249' }
 }
 # Caminho do arquivo do kit; se faltar e for um dos grandes, baixa e confere. $null = nao tem.
 function Get-ArquivoKit($rel) {
@@ -92,7 +94,8 @@ function Get-ArquivoKit($rel) {
     $tmp = "$f.baixando"
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        (New-Object Net.WebClient).DownloadFile("$Downloads/$($g.Nome)", $tmp)
+        $url = if ($g.Url) { $g.Url } else { "$Downloads/$($g.Nome)" }
+        (New-Object Net.WebClient).DownloadFile($url, $tmp)
     } catch { return $null }
     if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $g.Sha256) { return $null }   # arquivo trocado: nao usa
     Move-Item -LiteralPath $tmp -Destination $f -Force
@@ -145,7 +148,7 @@ function Test-JaInstalado($it, $ids) {
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
         'limpeza'     { return [bool](Get-ScheduledTask -TaskName $NomeLimpeza -ErrorAction SilentlyContinue) }
-        'suporte'     { return (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.url')) }
+        'suporte'     { return [bool](Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.lnk')) }
     }
     $false
 }
@@ -185,7 +188,11 @@ function Test-Item($it) {
         }
         'tarefa' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'atualizar.ps1'))) { return 'falta o atualizar.ps1' } }
         'limpeza' { foreach ($f in 'limpeza.bat', 'limpeza.ico') { if (-not (Test-Path -LiteralPath (Join-Path $Kit "extras\$f"))) { return "falta extras\$f" } } }
-        'suporte' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
+        'suporte' {
+            if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' }
+            $rel = "extras\$($it.Arquivo)"
+            if (-not (Test-Path -LiteralPath (Join-Path $Kit $rel)) -and -not $Grandes[$rel]) { return "falta $rel" }
+        }
     }
     $null
 }
@@ -300,21 +307,42 @@ function Invoke-Item($it) {
             } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
         }
         'suporte' {
-            # Atalho "Suporte Valory": abre a pagina de suporte do Chrome Remote Desktop (instalado antes).
-            # O funcionario clica, recebe um codigo de 12 digitos e passa para quem vai ajudar.
+            # RustDesk instalado COMO SERVICO: assim quem ajuda consegue clicar "Sim" nas telas de administrador
+            # (o Chrome Remote Desktop e a Assistencia Rapida ficam com a tela preta nelas).
+            # Atalho "Suporte Valory": o funcionario clica, ve o ID e a senha do atendimento (muda a cada vez)
+            # e manda para o suporte. Sem senha fixa: ninguem entra sem a pessoa passar a senha da hora.
             if (Test-JaInstalado $it) { return $r }
+            $exe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
+            if (-not (Test-Path -LiteralPath $exe)) {
+                $f = Get-ArquivoKit "extras\$($it.Arquivo)"
+                if (-not $f) { $r.Estado = 'falhou'; $r.Detalhe = 'nao consegui baixar o RustDesk'; return $r }
+                [void](Invoke-Processo $f '--silent-install')
+                $ate = (Get-Date).AddMinutes(3)
+                while (-not (Test-Path -LiteralPath $exe) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 3 }
+                if (-not (Test-Path -LiteralPath $exe)) { $r.Estado = 'falhou'; $r.Detalhe = 'o RustDesk nao instalou'; return $r }
+            }
+            if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) {   # passo do guia de instalacao do RustDesk
+                [void](Invoke-Processo $exe '--install-service')
+                $ate = (Get-Date).AddMinutes(1)
+                while (-not (Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 3 }
+            }
+            if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) { $r.Estado = 'falhou'; $r.Detalhe = 'o servico do RustDesk nao foi criado'; return $r }
             $pasta = Join-Path $env:ProgramData 'Valory'
             New-Item -ItemType Directory -Force $pasta | Out-Null
             Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
-            New-AtalhoSuporte (Join-Path $pasta 'valory.ico')
-            $r.Estado = 'ok'; $r.Pendente = $it.Pendente
+            New-AtalhoSuporte $exe (Join-Path $pasta 'valory.ico')
+            $r.Estado = 'ok'
         }
     }
     $r
 }
-function New-AtalhoSuporte($ico, $pasta = [Environment]::GetFolderPath('Desktop')) {
-    "[InternetShortcut]`r`nURL=https://remotedesktop.google.com/support`r`nIconFile=$ico`r`nIconIndex=0`r`n" |
-        Set-Content -LiteralPath (Join-Path $pasta 'Suporte Valory.url') -Encoding ASCII
+function New-AtalhoSuporte($exe, $ico, $pasta = [Environment]::GetFolderPath('Desktop')) {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Suporte Valory.lnk'))
+    $lnk.TargetPath = $exe
+    $lnk.WorkingDirectory = Split-Path $exe
+    $lnk.IconLocation = "$ico,0"
+    $lnk.Description = 'Suporte Valory: mostra o ID e a senha do atendimento para mandar ao suporte'
+    $lnk.Save()
 }
 function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('Desktop')) {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Limpeza do computador.lnk'))

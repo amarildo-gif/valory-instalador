@@ -61,13 +61,17 @@ ARQUIVOS
 - extras\limpeza.bat ...... limpeza do computador (do "Limpeza Amarildo.bat").
 - extras\limpeza.ico ...... icone do atalho da limpeza (vassoura da Valory).
 
-SUPORTE REMOTO
-- Atalho "Suporte Valory" (V da Valory) na Area de Trabalho: abre o suporte do
-  Chrome Remote Desktop. O funcionario clica, aparece um codigo de 12 digitos,
-  ele manda pelo WhatsApp e quem ajuda entra em remotedesktop.google.com/support
-  e digita o codigo. Ele precisa estar no computador para aceitar.
-- Acesso sem ninguem no computador: uma vez por PC, entrar em
-  remotedesktop.google.com/access com a conta da empresa e criar o PIN.
+SUPORTE REMOTO (RustDesk)
+- Atalho "Suporte Valory" (V da Valory) na Area de Trabalho: abre o RustDesk,
+  que mostra o ID do computador e a SENHA do atendimento (muda a cada vez).
+  O funcionario manda os dois pelo WhatsApp; quem ajuda digita no RustDesk dele.
+- O RustDesk fica instalado como servico do Windows: quem ajuda consegue clicar
+  "Sim" nas telas de administrador e continua conectado se o PC reiniciar.
+- Sem senha fixa: ninguem entra sem a pessoa passar a senha da hora.
+- Quem da o suporte precisa do RustDesk no proprio PC/celular (rustdesk.com).
+- Vem do GitHub oficial do RustDesk (versao 1.5.3, conferida pela impressao
+  digital). Para trocar de versao: mudar nome e Sha256 em $Grandes no instalar.ps1.
+- O Chrome Remote Desktop continua instalado como reserva.
 
 RELATORIOS DOS COMPUTADORES
 - No fim da instalacao e toda segunda (depois da atualizacao automatica), cada
