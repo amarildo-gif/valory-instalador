@@ -84,7 +84,7 @@ $xamlTexto = @'
       <!-- Tela 1: tipo de instalacao -->
       <StackPanel Name="Tela1">
         <TextBlock Text="Como quer configurar este computador?" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock Text="Deixe o token A3 desconectado até o fim da instalação." Foreground="#5F6470" Margin="0,4,0,18"/>
+        <TextBlock Text="Clique numa opção: Completa e Expressa já começam a instalar. Deixe o token A3 desconectado até o fim." Foreground="#5F6470" Margin="0,4,0,18" TextWrapping="Wrap"/>
         <UniformGrid Columns="3">
           <Border Name="Card1" Style="{StaticResource Cartao}" Margin="0,0,10,0" Cursor="Hand">
             <StackPanel>
@@ -206,17 +206,26 @@ $ui.Desc1.Text = "Padrão da empresa + extras: Sped Contábil, Tesseract, Python
 $ui.Desc2.Text = "O padrão da empresa ($(@($Catalogo | Where-Object { $_.Expressa }).Count) itens)."
 $ui.Desc3.Text = 'Você marca o que instalar, inclusive Firefox e Brave.'
 $cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3 }
-function Set-Modo($m) {
-    $script:modo = $m
-    foreach ($k in 1..3) {
-        $sel = $k -eq $m
-        $cards[$k].BorderBrush = Get-Cor $(if ($sel) { '#FF5921' } else { '#E1E3E8' })
-        $cards[$k].BorderThickness = [Windows.Thickness]::new($(if ($sel) { 2 } else { 1 }))
-        $cards[$k].Padding = [Windows.Thickness]::new($(if ($sel) { 15 } else { 16 }))
-    }
+function Set-Destaque($card, $sim) {
+    $card.BorderBrush = Get-Cor $(if ($sim) { '#FF5921' } else { '#E1E3E8' })
+    $card.BorderThickness = [Windows.Thickness]::new($(if ($sim) { 2 } else { 1 }))
+    $card.Padding = [Windows.Thickness]::new($(if ($sim) { 15 } else { 16 }))
 }
-foreach ($k in 1..3) { $cards[$k].Tag = $k; $cards[$k].Add_MouseLeftButtonUp({ param($s, $e) Set-Modo $s.Tag }) }
-Set-Modo 2
+# Clicar no cartao ja age: Completa e Expressa comecam a instalar; Personalizada abre a lista.
+function Invoke-Modo($m) {
+    if (-not $script:wingetOk) { return }
+    $script:modo = $m
+    if ($m -eq 3) { Show-Tela 2 }
+    elseif ($m -eq 1) { Start-Instalacao @($Catalogo | Where-Object { $_.Completa }) }
+    else { Start-Instalacao @($Catalogo | Where-Object { $_.Expressa }) }
+}
+foreach ($k in 1..3) {
+    $cards[$k].Tag = $k
+    $cards[$k].Add_MouseEnter({ param($s) Set-Destaque $s $true })
+    $cards[$k].Add_MouseLeave({ param($s) Set-Destaque $s $false })
+    $cards[$k].Add_MouseLeftButtonUp({ param($s, $e) Set-Destaque $s $false; Invoke-Modo $s.Tag })
+}
+$script:modo = 0
 
 # ---------------- Tela 2 ----------------
 $checks = New-Object System.Collections.Generic.List[object]
@@ -360,15 +369,11 @@ function Show-Tela($n) {
     $ui.Tela3.Visibility = if ($n -eq 3) { 'Visible' } else { 'Collapsed' }
     foreach ($k in 1..3) { $ui["P$k"].Fill = Get-Cor $(if ($k -eq $n) { '#FF5921' } else { '#C9CCD3' }) }
     $ui.BtVoltar.Visibility = if ($n -eq 2) { 'Visible' } else { 'Hidden' }
-    $ui.BtProximo.Content = switch ($n) { 1 { "Próximo  $([char]0x2192)" } 2 { 'Instalar' } 3 { 'Instalando…' } }
+    $ui.BtProximo.Visibility = if ($n -eq 1) { 'Hidden' } else { 'Visible' }   # na tela 1 o proprio cartao age
+    $ui.BtProximo.Content = switch ($n) { 2 { 'Instalar' } 3 { 'Instalando…' } default { '' } }
 }
 $ui.BtProximo.Add_Click({
     switch ($script:tela) {
-        1 {
-            if ($script:modo -eq 3) { Show-Tela 2 }
-            elseif ($script:modo -eq 1) { Start-Instalacao @($Catalogo | Where-Object { $_.Completa }) }
-            else { Start-Instalacao @($Catalogo | Where-Object { $_.Expressa }) }
-        }
         2 {
             $marcados = @($checks | Where-Object { $_.Check.IsChecked } | ForEach-Object { $_.It })
             if (-not $marcados) { $ui.T2Aviso.Text = 'Marque pelo menos um programa.'; return }
@@ -384,9 +389,9 @@ $win.Add_Closing({ param($s, $e) if ($script:rodando) { $e.Cancel = $true; $ui.T
 # ---------------- Abrir ----------------
 $script:rodando = $false; $script:fim = $false; $script:visto = -1
 Show-Tela 1
-if (-not (Initialize-Winget)) {
+$script:wingetOk = Initialize-Winget
+if (-not $script:wingetOk) {
     $ui.T1Aviso.Text = 'O winget não foi encontrado. Abra a Microsoft Store, atualize o "Instalador de Aplicativo" e abra o instalador de novo.'
-    $ui.BtProximo.IsEnabled = $false
 }
 $script:det = New-SegundoPlano { param($kit) . (Join-Path $kit 'instalar.ps1') -Carregar; Get-IdsWinget } @($Kit)
 $script:detH = $script:det.BeginInvoke()
@@ -402,7 +407,7 @@ $timer.Add_Tick({
 $timer.Start()
 
 # ---------------- Captura: ensaio da janela de verdade, sem instalar nada ----------------
-# Clica sozinho em Personalizada > Proximo > (espera conferir o que ja tem) > Voltar, simula a instalacao,
+# Clica sozinho em Personalizada > (espera conferir o que ja tem) > Voltar, simula a instalacao,
 # salva tela-1..4.png e ensaio.txt na pasta e fecha.
 function Save-Tela($arquivo) {
     $ui.Raiz.UpdateLayout()
@@ -423,9 +428,9 @@ if ($Captura) {
         elseif ($script:passo -eq 2) {
             $e = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, 0, [Windows.Input.MouseButton]::Left)
             $e.RoutedEvent = [Windows.UIElement]::MouseLeftButtonUpEvent
-            $ui.Card3.RaiseEvent($e); $script:log += "clique em Personalizada: modo $script:modo (esperado 3)"
+            $ui.Card3.RaiseEvent($e); $script:log += "clique em Personalizada: tela $script:tela (esperado 2, sem Proximo)"
         }
-        elseif ($script:passo -eq 3) { Invoke-Clique $ui.BtProximo; $script:log += "clique em Proximo: tela $script:tela (esperado 2)" }
+        elseif ($script:passo -eq 3) { }
         elseif ($script:detH -and $script:passo -lt 90) { }   # espera conferir o que ja esta instalado
         else {
             $ensaio.Stop()

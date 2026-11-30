@@ -14,7 +14,8 @@ COMO USAR
    (ela precisa ser administradora), de dois cliques em INSTALAR.bat e aceite
    o pedido de administrador. Se usar outra conta, WhatsApp e Outlook vao
    para a conta errada.
-3. Abre a tela do instalador. Escolha:
+3. Abre a tela do instalador. Clique numa opcao (Completa e Expressa ja
+   comecam a instalar no clique; Personalizada abre a lista para marcar):
    - Expressa (ja vem marcada): o PADRAO DA EMPRESA.
    - Completa: o padrao + os extras (Sped Contabil, Tesseract OCR, Python,
      TreeSize Free e o programa do token A3).
