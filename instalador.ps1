@@ -119,7 +119,7 @@ $xamlTexto = @'
           <Grid Margin="0,0,0,12">
             <StackPanel Orientation="Horizontal">
               <Button Name="BtPadrao" Style="{StaticResource Bt}" Content="Padrão da empresa" Padding="12,6"/>
-              <Button Name="BtExpressa" Style="{StaticResource Bt}" Content="Expressa" Padding="12,6" Margin="8,0,0,0"/>
+              <Button Name="BtCompleta" Style="{StaticResource Bt}" Content="Completa" Padding="12,6" Margin="8,0,0,0"/>
               <Button Name="BtLimpar" Style="{StaticResource Bt}" Content="Limpar seleção" Padding="12,6" Margin="8,0,0,0"/>
             </StackPanel>
             <Grid HorizontalAlignment="Right" Width="230">
@@ -198,8 +198,8 @@ function New-SegundoPlano($bloco, $argumentos) {
 }
 
 # ---------------- Tela 1 ----------------
-$ui.Desc1.Text = "Todos os programas da empresa ($(@($Catalogo | Where-Object { $_.Completa }).Count) itens)."
-$ui.Desc2.Text = "Sem Sped Contábil, Tesseract, Python, TreeSize e o token ($(@($Catalogo | Where-Object { $_.Expressa }).Count) itens)."
+$ui.Desc1.Text = "Padrão da empresa + extras: Sped Contábil, Tesseract, Python, TreeSize e o token ($(@($Catalogo | Where-Object { $_.Completa }).Count) itens)."
+$ui.Desc2.Text = "O padrão da empresa ($(@($Catalogo | Where-Object { $_.Expressa }).Count) itens)."
 $ui.Desc3.Text = 'Você marca o que instalar, inclusive Firefox e Brave.'
 $cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3 }
 function Set-Modo($m) {
@@ -232,9 +232,9 @@ foreach ($g in $Grupos) {
         $nome = New-Texto $it.Nome; [Windows.Controls.Grid]::SetColumn($nome, 1)
         [void]$linha.Children.Add($nome)
         $selo = New-Texto '' '#8A8F99' 11; $selo.Margin = New-Margem 6 0 0 0; $selo.TextWrapping = 'NoWrap'; [Windows.Controls.Grid]::SetColumn($selo, 2)
-        if ($it.Opcional) { $selo.Text = 'opcional' } elseif ($it.Interativo) { $selo.Text = 'pede cliques'; $selo.Foreground = Get-Cor '#8A5300' }
+        if ($it.Opcional) { $selo.Text = 'opcional' } elseif (-not $it.Expressa) { $selo.Text = 'extra' } elseif ($it.Interativo) { $selo.Text = 'pede cliques'; $selo.Foreground = Get-Cor '#8A5300' }
         [void]$linha.Children.Add($selo)
-        $cb = New-Object Windows.Controls.CheckBox -Property @{ Content = $linha; Margin = (New-Margem 0 3 0 3); VerticalContentAlignment = 'Center'; HorizontalContentAlignment = 'Stretch'; IsChecked = [bool]$it.Completa }
+        $cb = New-Object Windows.Controls.CheckBox -Property @{ Content = $linha; Margin = (New-Margem 0 3 0 3); VerticalContentAlignment = 'Center'; HorizontalContentAlignment = 'Stretch'; IsChecked = [bool]$it.Expressa }
         [void]$pilha.Children.Add($cb)
         $checks.Add(@{ It = $it; Check = $cb; Selo = $selo })
     }
@@ -243,8 +243,8 @@ foreach ($g in $Grupos) {
 }
 $ui.T2Sub.Text = 'Conferindo o que já está instalado neste computador…'
 function Set-Selecao($regra) { foreach ($c in $checks) { if ($c.Check.IsEnabled) { $c.Check.IsChecked = [bool](& $regra $c.It) } }; $ui.T2Aviso.Text = '' }
-$ui.BtPadrao.Add_Click({ Set-Selecao { param($i) $i.Completa } })
-$ui.BtExpressa.Add_Click({ Set-Selecao { param($i) $i.Expressa } })
+$ui.BtPadrao.Add_Click({ Set-Selecao { param($i) $i.Expressa } })     # padrao da empresa = expressa
+$ui.BtCompleta.Add_Click({ Set-Selecao { param($i) $i.Completa } })
 $ui.BtLimpar.Add_Click({ Set-Selecao { param($i) $false } })
 $ui.Busca.Add_TextChanged({
     $q = $ui.Busca.Text.Trim()

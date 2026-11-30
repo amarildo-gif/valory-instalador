@@ -15,9 +15,9 @@ COMO USAR
    o pedido de administrador. Se usar outra conta, WhatsApp e Outlook vao
    para a conta errada.
 3. Abre a tela do instalador. Escolha:
-   - Completa: todos os programas da empresa.
-   - Expressa: tudo, menos Sped Contabil, Tesseract OCR, Python, TreeSize Free
-     e o programa do token A3.
+   - Expressa (ja vem marcada): o PADRAO DA EMPRESA.
+   - Completa: o padrao + os extras (Sped Contabil, Tesseract OCR, Python,
+     TreeSize Free e o programa do token A3).
    - Personalizada: voce marca o que instalar (Firefox e Brave so aparecem aqui).
 4. Espere terminar. Pode passar de 1 hora (o Office e o maior).
    O DWG TrueView e o ultimo e abre a janela dele: aceite e clique em Instalar.
