@@ -58,6 +58,17 @@ ARQUIVOS
   16/09/2026; se o complemento mudar, troque pelo novo
   (pasta utilitario do projeto do dashboard).
 - iniciar.ps1 ............. o comando de uma linha (pela internet).
+- extras\limpeza.bat ...... limpeza do computador (do "Limpeza Amarildo.bat").
+- extras\limpeza.ico ...... icone do atalho da limpeza (vassoura da Valory).
+
+LIMPEZA DO COMPUTADOR
+- Roda sozinha a cada 3 dias as 12:30 (se o PC estiver desligado, roda quando
+  ligar), sem abrir janela. Tarefa "Valory - Limpeza do computador".
+- Atalho "Limpeza do computador" na Area de Trabalho para rodar na hora.
+- Apaga: arquivos recentes (menos os fixados), TEMP, C:\Windows\Temp e Prefetch.
+- Diferente do arquivo original: NAO fecha o Explorer (rodando sozinha, fecharia
+  a barra de tarefas de quem esta trabalhando).
+- Arquivos em C:\ProgramData\Valory (limpeza.bat e limpeza.ico).
 - token\ .................. programa do token A3 (SafeNet Authentication Client 10.9).
 
 TOKEN A3 (SafeNet eToken 5110 da Certisign)

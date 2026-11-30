@@ -46,6 +46,7 @@ $Catalogo = @(
     @{ Nome = 'Token A3 (SafeNet)';                Grupo = 'Valory';                   Icone = 'safenet';       Tipo = 'token'; Expressa = $false }
     @{ Nome = 'Complemento do dashboard';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'complemento' }
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
+    @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
     # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
     # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
     # subido no release "instaladores" e ganhar uma linha em $Grandes.
@@ -65,6 +66,7 @@ foreach ($it in $Catalogo) {
 $JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao / ja instalado
 $Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
 $NomeTarefa = 'Valory - Atualizar programas'
+$NomeLimpeza = 'Valory - Limpeza do computador'
 $Saida      = if ($Carregar) { 'Out-Null' } else { 'Out-Host' }   # na tela, a saida do winget nao aparece
 
 # Instaladores grandes: ficam fora do GitHub (so no pen drive/Drive). Rodando pelo comando da internet,
@@ -139,6 +141,7 @@ function Test-JaInstalado($it, $ids) {
         'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
+        'limpeza'     { return [bool](Get-ScheduledTask -TaskName $NomeLimpeza -ErrorAction SilentlyContinue) }
     }
     $false
 }
@@ -177,6 +180,7 @@ function Test-Item($it) {
             if (-not $tem) { return 'instalador nao encontrado no .zip' }
         }
         'tarefa' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'atualizar.ps1'))) { return 'falta o atualizar.ps1' } }
+        'limpeza' { foreach ($f in 'limpeza.bat', 'limpeza.ico') { if (-not (Test-Path -LiteralPath (Join-Path $Kit "extras\$f"))) { return "falta extras\$f" } } }
     }
     $null
 }
@@ -271,8 +275,35 @@ function Invoke-Item($it) {
                 if (-not $existia) { $r.Estado = 'ok' }
             } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
         }
+        'limpeza' {
+            # A cada 3 dias 12:30, a partir de amanha (se o PC estiver desligado, roda quando ligar), sem janela.
+            # E o atalho "Limpeza do computador" na Area de Trabalho, com o icone proprio (vassoura da Valory).
+            $pasta = Join-Path $env:ProgramData 'Valory'
+            New-Item -ItemType Directory -Force $pasta | Out-Null
+            $bat = Join-Path $pasta 'limpeza.bat'
+            Copy-Item -LiteralPath (Join-Path $Kit 'extras\limpeza.bat') -Destination $bat -Force
+            Copy-Item -LiteralPath (Join-Path $Kit 'extras\limpeza.ico') -Destination $pasta -Force
+            $existia = [bool](Get-ScheduledTask -TaskName $NomeLimpeza -ErrorAction SilentlyContinue)
+            $acao   = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless cmd.exe /c `"`"$bat`" /auto`""
+            $quando = New-ScheduledTaskTrigger -Daily -DaysInterval 3 -At ((Get-Date).Date.AddDays(1).AddHours(12.5))
+            $quem   = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+            $regras = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+            try {
+                Register-ScheduledTask -TaskName $NomeLimpeza -Action $acao -Trigger $quando -Principal $quem -Settings $regras -Force -ErrorAction Stop | Out-Null
+                New-AtalhoLimpeza $bat
+                if (-not $existia) { $r.Estado = 'ok' }
+            } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
+        }
     }
     $r
+}
+function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('Desktop')) {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Limpeza do computador.lnk'))
+    $lnk.TargetPath = $bat
+    $lnk.WorkingDirectory = Split-Path $bat
+    $lnk.IconLocation = (Join-Path (Split-Path $bat) 'limpeza.ico') + ',0'
+    $lnk.Description = 'Limpa os arquivos temporarios (tambem roda sozinha a cada 3 dias)'
+    $lnk.Save()
 }
 
 if ($Carregar) { return }   # a tela (instalador.ps1) so precisa da lista e das funcoes
