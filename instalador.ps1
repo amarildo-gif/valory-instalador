@@ -60,7 +60,7 @@ $xamlTexto = @'
         </Viewbox>
         <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
           <TextBlock Text="VALORY" Foreground="White" FontSize="17" FontWeight="Bold"/>
-          <TextBlock Text="INSTALADOR" Foreground="#8A8F99" FontSize="10.5"/>
+          <TextBlock Name="Subtitulo" Text="INSTALADOR" Foreground="#8A8F99" FontSize="10.5"/>
         </StackPanel>
       </StackPanel>
     </Border>
@@ -196,6 +196,10 @@ function New-SegundoPlano($bloco, $argumentos) {
     foreach ($a in $argumentos) { [void]$p.AddArgument($a) }
     $p
 }
+
+# Versao (o iniciar.ps1 grava a data da versao baixada do GitHub; pelo pen drive nao tem)
+$fVersao = Join-Path $PSScriptRoot 'versao.txt'
+if (Test-Path -LiteralPath $fVersao) { $ui.Subtitulo.Text = "INSTALADOR  ·  versão de $((Get-Content -LiteralPath $fVersao -TotalCount 1).Trim())" }
 
 # ---------------- Tela 1 ----------------
 $ui.Desc1.Text = "Padrão da empresa + extras: Sped Contábil, Tesseract, Python, TreeSize e o token ($(@($Catalogo | Where-Object { $_.Completa }).Count) itens)."

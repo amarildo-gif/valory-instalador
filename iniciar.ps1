@@ -14,10 +14,19 @@
         }
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Write-Host 'Baixando o instalador da Valory...'
-        $zip = Join-Path $env:TEMP 'valory-instalador.zip'
-        (New-Object Net.WebClient).DownloadFile('https://github.com/amarildo-gif/valory-instalador/archive/refs/heads/main.zip', $zip)
+        # Pede ao GitHub o codigo da versao mais nova e baixa exatamente ela: o main.zip as vezes vem
+        # do cache com a versao anterior. Se a consulta falhar, usa o main.zip mesmo.
+        $ref = 'main'; $versao = ''
+        try {
+            $ultima = Invoke-RestMethod 'https://api.github.com/repos/amarildo-gif/valory-instalador/commits/main' -Headers @{ 'User-Agent' = 'valory-instalador' }
+            $ref = $ultima.sha
+            $versao = ([datetime]$ultima.commit.committer.date).ToLocalTime().ToString('dd/MM/yyyy HH:mm')
+        } catch { }
+        $zip = Join-Path $env:TEMP "valory-instalador-$ref.zip"
+        (New-Object Net.WebClient).DownloadFile("https://github.com/amarildo-gif/valory-instalador/archive/$ref.zip", $zip)
         Expand-Archive -LiteralPath $zip -DestinationPath $env:TEMP -Force
-        $kit = Join-Path $env:TEMP 'valory-instalador-main'
+        $kit = Join-Path $env:TEMP "valory-instalador-$ref"
+        if ($versao) { Set-Content -LiteralPath (Join-Path $kit 'versao.txt') -Value $versao }
         # conhost --headless: a tela abre sem janela preta atras
         Start-Process conhost.exe -ArgumentList "--headless powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$kit\instalador.ps1`""
         Write-Host 'Pronto: a tela do instalador vai abrir.'

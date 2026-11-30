@@ -20,7 +20,8 @@ COMO USAR
      TreeSize Free e o programa do token A3).
    - Personalizada: voce marca o que instalar (Firefox e Brave so aparecem aqui).
 4. Espere terminar. Pode passar de 1 hora (o Office e o maior).
-   O DWG TrueView e o ultimo e abre a janela dele: aceite e clique em Instalar.
+   O Nitro e o DWG TrueView sao os ultimos e abrem a janela deles: aceite e
+   clique em Instalar.
    No fim aparece o resumo: instalados, ja tinha, falharam e o que falta fazer a mao.
 5. Clique em "Reiniciar agora" (aparece quando precisa).
 6. So depois de reiniciar, ligue o token A3 na USB.
@@ -34,6 +35,9 @@ Se a tela nem abrir, aparece o arquivo ERRO-instalador-valory.txt na Area de Tra
 FALTA FAZER A MAO
 - CertiPlugin (ainda nao sabemos de onde ele vem).
 - Login nas contas: Google Drive, Office, Outlook, WhatsApp.
+- Nitro Pro 7: digitar o serial da licenca na primeira vez que abrir.
+  Pela internet o Nitro nao vem: instale pelo pen drive ou pela pasta
+  Instaladores do Drive.
 - Chrome: na primeira vez que abrir uma pasta pelo dashboard, ele pergunta
   "Abrir Valory Central?": marque "Sempre permitir".
 
@@ -45,6 +49,9 @@ ARQUIVOS
 - extras\OfficeSetup.exe .. Office (instalador do office.com, conta da empresa).
 - extras\FSResizerSetup44.exe .. FastStone Photo Resizer.
 - extras\DWG trueView.exe . DWG TrueView (Autodesk).
+- extras\nitro_pdf_professional7_x64.exe .. Nitro Pro 7 (licenca da empresa; o
+  serial e digitado a mao na primeira vez que abrir). So no pen drive/Drive:
+  NAO vai para o GitHub (programa pago).
 - extras\valory-abrir-pasta.zip .. complemento do dashboard (abre a pasta do caso
   no Explorer e mostra o V da Valory ao lado do relogio). Copia do dashboard de
   16/09/2026; se o complemento mudar, troque pelo novo

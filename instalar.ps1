@@ -46,8 +46,12 @@ $Catalogo = @(
     @{ Nome = 'Token A3 (SafeNet)';                Grupo = 'Valory';                   Icone = 'safenet';       Tipo = 'token'; Expressa = $false }
     @{ Nome = 'Complemento do dashboard';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'complemento' }
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
+    # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
+    # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
+    # subido no release "instaladores" e ganhar uma linha em $Grandes.
+    @{ Nome = 'Nitro Pro 7';                       Grupo = 'Trabalho';                 Icone = 'nitro';         Tipo = 'extra'; Arquivo = 'nitro_pdf_professional7_x64.exe'; Detecta = 'Nitro*'; Interativo = $true; Pendente = 'Nitro Pro 7: digite o serial da licença na primeira vez que abrir' }
     # ponytail: pede cliques; o instalador da Autodesk nao tem modo silencioso confirmado
-    @{ Nome = 'DWG TrueView';                      Grupo = 'Trabalho';                 Icone = 'dwg';           Tipo = 'extra'; Arquivo = 'DWG trueView.exe'; Detecta = '*DWG TrueView*'; Interativo = $true }
+    @{ Nome = 'DWG TrueView';                     Grupo = 'Trabalho';                 Icone = 'dwg';           Tipo = 'extra'; Arquivo = 'DWG trueView.exe'; Detecta = '*DWG TrueView*'; Interativo = $true }
 )
 $Grupos = 'Navegadores', 'Google', 'Escritório e comunicação', 'Trabalho', 'Utilitários', 'Valory', 'Componentes técnicos'
 $PendenciasFixas = 'CertiPlugin', 'Login das contas: Google Drive, Office, Outlook, WhatsApp'
@@ -209,6 +213,11 @@ function Invoke-Item($it) {
         'extra' {
             if (Test-JaInstalado $it) { return $r }
             $f = Get-ArquivoKit "extras\$($it.Arquivo)"
+            if (-not $f -and -not $Grandes["extras\$($it.Arquivo)"]) {   # so existe no pen drive/Drive (hoje: Nitro)
+                $r.Estado = 'pulado'; $r.Detalhe = 'só pelo pen drive'
+                $r.Pendente = "$($it.Nome): instale pelo pen drive ou pela pasta Instaladores do Drive"
+                return $r
+            }
             if (-not $f) { $r.Estado = 'falhou'; $r.Detalhe = "falta o arquivo extras\$($it.Arquivo) (ou o download falhou)"; return $r }
             $c = Invoke-Processo $f $it.Argumentos
             if ($it.AppPath) {
@@ -216,7 +225,7 @@ function Invoke-Item($it) {
                 $ate = (Get-Date).AddMinutes(15)
                 while (-not (Test-AppPath $it.AppPath) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 10 }
             }
-            if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $c -ne 0 }
+            if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $c -ne 0; $r.Pendente = $it.Pendente }
             else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c" }
         }
         'token' {
