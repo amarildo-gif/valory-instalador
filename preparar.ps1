@@ -1,11 +1,13 @@
 # Preparar Windows (Valory): pula as telas de configuracao de um Windows novo de fabrica (Dell, Avell...).
-# Usar SO na configuracao inicial do Windows: Shift+F10 (ou Fn+Shift+F10) abre a janela preta.
-#   Pela internet (conecte o Wi-Fi antes, na tela de rede da configuracao):
+# Usar SO na configuracao inicial do Windows, na TELA DE REDE ("Vamos conectar voce a uma rede"; ja passou
+# a do teclado, entao \ e : saem certos): Shift+F10 (ou Fn+Shift+F10) abre a janela preta.
+#   Pela internet: conecte o Wi-Fi nessa tela, NAO clique em Avancar (ele comecaria a baixar atualizacoes,
+#   o que pode travar o sysprep) e digite:
 #     powershell "irm https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/preparar.ps1 | iex"
 #   Pelo pen drive:  D:\instalador-pcs\preparar   (troque D: pela letra do pen drive)
 # Pergunta o nome do computador e o usuario do funcionario; o resto vai sozinho: portugues, teclado ABNT2,
 # horario de Brasilia, termos aceitos, privacidade desligada, sem conta Microsoft, usuario local
-# ADMINISTRADOR SEM SENHA (o Windows pede para criar a senha no login seguinte) e, ao entrar, abre o
+# ADMINISTRADOR SEM SENHA (tenta fazer o Windows pedir a senha no login seguinte) e, ao entrar, abre o
 # instalador Valory (espera a internet se precisar).
 # Como funciona: grava um arquivo de respostas (so a parte oobeSystem) e roda "sysprep /oobe /unattend",
 # o caminho oficial da Microsoft para isso. Sem senha no arquivo: nada sensivel fica gravado.
@@ -18,12 +20,13 @@
     Write-Host "`n=== PREPARAR WINDOWS - VALORY ===`n" -ForegroundColor Yellow
 
     # Trava: so roda na configuracao inicial. Num PC em uso, o sysprep o levaria de volta para as telas de configuracao.
-    $setup = Get-ItemProperty 'HKLM:\SYSTEM\Setup' -ErrorAction SilentlyContinue
-    $naConfiguracao = ($setup.OOBEInProgress -eq 1) -or ($setup.SystemSetupInProgress -eq 1)
+    # Quem decide e o perfil de usuario: PC ja usado tem um (alem do defaultuser0 da configuracao); PC novo, nao.
     $perfis = @(Get-CimInstance Win32_UserProfile -Filter 'Special = False' | Where-Object { (Split-Path $_.LocalPath -Leaf) -notlike 'defaultuser*' })
-    if (-not $naConfiguracao -or $perfis) {
-        if (-not $teste) { Sair 'Este computador ja foi configurado. O Preparar Windows so funciona na configuracao inicial de um Windows novo.'; return }
-        Write-Host '(teste: este PC ja esta configurado - a trava pararia aqui)' -ForegroundColor DarkGray
+    if ($perfis) {
+        $setup = Get-ItemProperty 'HKLM:\SYSTEM\Setup' -ErrorAction SilentlyContinue   # so para a foto, se precisar
+        $info = "(perfis: $((@($perfis | ForEach-Object { Split-Path $_.LocalPath -Leaf })) -join ', ') | OOBEInProgress=$($setup.OOBEInProgress) SystemSetupInProgress=$($setup.SystemSetupInProgress))"
+        if (-not $teste) { Sair "Este computador ja foi configurado. O Preparar Windows so funciona na configuracao inicial de um Windows novo.`n$info"; return }
+        Write-Host "(teste: este PC ja esta configurado - a trava pararia aqui) $info" -ForegroundColor DarkGray
     }
 
     do { $pc = "$(Read-Host 'Nome do computador (ate 15 letras/numeros e hifen, ex.: VALORY-SP-01)')".Trim().ToUpper() }

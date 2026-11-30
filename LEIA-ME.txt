@@ -11,20 +11,26 @@ Nao tem senha nem chave nos arquivos. Os instaladores grandes vem da area
 PREPARAR WINDOWS (computador novo de fabrica: Dell, Avell...)
 Pula todas as telas de configuracao do Windows. Use ANTES do instalador, na
 primeira vez que o computador liga.
+- Nos dois jeitos, avance as primeiras telas (pais, teclado) ate a tela de REDE
+  ("Vamos conectar voce a uma rede") e aperte ali Shift+F10 (em alguns
+  notebooks: Fn+Shift+F10). Abre uma janela preta.
 - Pela internet (filial ou matriz, sem pen drive):
-  1. Avance as primeiras telas ate a de rede e conecte no Wi-Fi.
-  2. Aperte Shift+F10 (em alguns notebooks: Fn+Shift+F10). Abre uma janela preta.
-  3. Digite (tudo numa linha) e aperte Enter:
+  1. Na tela de rede, conecte no Wi-Fi e NAO clique em Avancar (ele comecaria a
+     baixar atualizacoes, o que pode atrapalhar).
+  2. Aperte Shift+F10 e digite (tudo numa linha) e aperte Enter:
      powershell "irm https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/preparar.ps1 | iex"
 - Pelo pen drive (sem internet):
-  1. Na primeira tela, aperte Shift+F10.
+  1. Na tela de rede, aperte Shift+F10 (sem conectar no Wi-Fi).
   2. Digite D:\instalador-pcs\preparar e Enter (se o pen drive nao for D:, use E: ou F:).
 - Ele pergunta: nome do computador (ex.: VALORY-SP-01) e usuario do funcionario
   (ex.: joao.silva). Depois reinicia e faz o resto sozinho: portugues, teclado
   ABNT2, horario de Brasilia, sem conta Microsoft, privacidade desligada, usuario
   local ADMINISTRADOR. Entra sozinho e abre o instalador Valory (se estiver sem
   internet, ele espera conectar).
-- O usuario nasce SEM SENHA: no proximo login o Windows pede para criar a senha.
+- O usuario nasce SEM SENHA. O Preparar tenta fazer o Windows pedir a senha no
+  proximo login; se nao pedir, crie em Ctrl+Alt+Del > Alterar uma senha.
+- Se ele recusar dizendo "ja foi configurado" num notebook novo, mande foto da
+  tela (ela mostra o motivo).
 - So funciona na configuracao inicial: num computador ja em uso ele se recusa.
 - Se der errado, o pior caso e voltar o notebook ao estado de fabrica pela
   recuperacao da Dell/Avell (computador novo: nada se perde).
