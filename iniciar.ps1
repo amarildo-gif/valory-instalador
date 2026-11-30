@@ -1,0 +1,30 @@
+# Instalador dos computadores da Valory - comando de uma linha (PowerShell):
+#   irm https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1 | iex
+# Pede administrador, baixa o kit para a pasta temporaria e abre a tela do instalador.
+# Os instaladores grandes (Office, DWG, FastStone, token) so sao baixados quando forem instalados.
+& {
+    $ErrorActionPreference = 'Stop'
+    $url = 'https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1'
+    try {
+        $eu = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+        if (-not $eu.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            Write-Host 'Pedindo permissao de administrador...'
+            Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"irm '$url' | iex`""
+            return
+        }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Write-Host 'Baixando o instalador da Valory...'
+        $zip = Join-Path $env:TEMP 'valory-instalador.zip'
+        (New-Object Net.WebClient).DownloadFile('https://github.com/amarildo-gif/valory-instalador/archive/refs/heads/main.zip', $zip)
+        Expand-Archive -LiteralPath $zip -DestinationPath $env:TEMP -Force
+        $kit = Join-Path $env:TEMP 'valory-instalador-main'
+        # conhost --headless: a tela abre sem janela preta atras
+        Start-Process conhost.exe -ArgumentList "--headless powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$kit\instalador.ps1`""
+        Write-Host 'Pronto: a tela do instalador vai abrir.'
+    } catch {
+        $msg = "Nao consegui baixar ou abrir o instalador: $($_.Exception.Message)"
+        try { $msg | Set-Content (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ERRO-instalador-valory.txt') } catch { }
+        Write-Host $msg -ForegroundColor Red
+        Read-Host 'Aperte Enter para fechar'
+    }
+}

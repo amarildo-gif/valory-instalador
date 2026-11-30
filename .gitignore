@@ -1,0 +1,4 @@
+# Instaladores grandes: so no pen drive/Drive. Pela internet vem do release "instaladores" (ver instalar.ps1).
+extras/*.exe
+token/
+*.baixando

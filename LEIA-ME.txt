@@ -1,0 +1,82 @@
+INSTALADOR DOS COMPUTADORES DA VALORY
+
+PELA INTERNET (qualquer computador, sem pen drive)
+Abra o PowerShell, cole a linha abaixo e aperte Enter (ele pede administrador):
+  irm https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1 | iex
+Abre a mesma tela do INSTALAR.bat. O resto deste arquivo vale igual.
+Repositorio (publico): https://github.com/amarildo-gif/valory-instalador
+Nao tem senha nem chave nos arquivos. Os instaladores grandes vem da area
+"instaladores" do repositorio e so sao usados se a impressao digital bater.
+
+COMO USAR
+1. Copie esta pasta inteira para um pen drive.
+2. No computador novo, ligado na internet e ENTRANDO NA CONTA DO FUNCIONARIO
+   (ela precisa ser administradora), de dois cliques em INSTALAR.bat e aceite
+   o pedido de administrador. Se usar outra conta, WhatsApp e Outlook vao
+   para a conta errada.
+3. Abre a tela do instalador. Escolha:
+   - Completa: todos os programas da empresa.
+   - Expressa: tudo, menos Sped Contabil, Tesseract OCR, Python, TreeSize Free
+     e o programa do token A3.
+   - Personalizada: voce marca o que instalar (Firefox e Brave so aparecem aqui).
+4. Espere terminar. Pode passar de 1 hora (o Office e o maior).
+   O DWG TrueView e o ultimo e abre a janela dele: aceite e clique em Instalar.
+   No fim aparece o resumo: instalados, ja tinha, falharam e o que falta fazer a mao.
+5. Clique em "Reiniciar agora" (aparece quando precisa).
+6. So depois de reiniciar, ligue o token A3 na USB.
+
+Sem tela: "INSTALACAO EXPRESSA.bat" faz a expressa direto, numa janela preta.
+
+SE ALGUM PROGRAMA FALHAR
+Abra o instalador de novo. O que ja foi instalado e pulado.
+Se a tela nem abrir, aparece o arquivo ERRO-instalador-valory.txt na Area de Trabalho: mande ele.
+
+FALTA FAZER A MAO
+- CertiPlugin (ainda nao sabemos de onde ele vem).
+- Login nas contas: Google Drive, Office, Outlook, WhatsApp.
+- Chrome: na primeira vez que abrir uma pasta pelo dashboard, ele pergunta
+  "Abrir Valory Central?": marque "Sempre permitir".
+
+ARQUIVOS
+- INSTALAR.bat ............ abre a tela (instalador.ps1).
+- instalar.ps1 ............ a LISTA DE PROGRAMAS e como cada um e instalado.
+- atualizar.ps1 ........... atualizacao semanal (copiado para cada PC).
+- icones\ ................. icones dos programas na tela.
+- extras\OfficeSetup.exe .. Office (instalador do office.com, conta da empresa).
+- extras\FSResizerSetup44.exe .. FastStone Photo Resizer.
+- extras\DWG trueView.exe . DWG TrueView (Autodesk).
+- extras\valory-abrir-pasta.zip .. complemento do dashboard (abre a pasta do caso
+  no Explorer e mostra o V da Valory ao lado do relogio). Copia do dashboard de
+  16/09/2026; se o complemento mudar, troque pelo novo
+  (pasta utilitario do projeto do dashboard).
+- iniciar.ps1 ............. o comando de uma linha (pela internet).
+- token\ .................. programa do token A3 (SafeNet Authentication Client 10.9).
+
+TOKEN A3 (SafeNet eToken 5110 da Certisign)
+- Deixe o token desconectado durante a instalacao.
+- Se falhar, o arquivo instalacao-token.log fica na Area de Trabalho: mande ele.
+- Plano B: abra o .zip da pasta "token", entre em "SAC 10.9 R1 GA\Msi\x64"
+  e de dois cliques no arquivo .msi.
+- Outra opcao, no site da Certisign (versao 10.6):
+  https://suporte.certisign.com.br/duvidas-suporte/downloads/tokens
+
+ATUALIZACAO AUTOMATICA
+- Os programas do winget e o Office sempre instalam a versao mais nova.
+- PDF Creator: tenta a mais nova; se o link estiver quebrado, instala a 6.3.0.
+- Cada PC ganha a tarefa "Valory - Atualizar programas": toda segunda 12h
+  atualiza tudo pelo winget (se o PC estiver desligado, roda quando ligar).
+  Resultado em C:\ProgramData\Valory\ultima-atualizacao.log
+- Travados, nunca atualizam: Nitro 7 (licenca) e SafeNet do token A3.
+- Ficam parados no kit: DWG TrueView (trocar 1 vez por ano), FastStone e SafeNet.
+  Para trocar, substitua o arquivo na pasta "extras" ou "token" E, para a
+  versao da internet, suba o novo arquivo no release "instaladores" do GitHub e
+  atualize a impressao digital (Sha256) no instalar.ps1. Sem isso, pela
+  internet o programa falha com "download falhou".
+
+INCLUIR OU TIRAR PROGRAMAS
+Edite a lista no comeco do instalar.ps1. Ele tem acentos: no Bloco de Notas use
+"Salvar como" > Codificacao "UTF-8 com BOM", senao os acentos quebram.
+Conferir sem instalar nada (no PowerShell, dentro desta pasta):
+  powershell -ExecutionPolicy Bypass -File instalar.ps1 -Teste
+Ver as telas sem instalar nada (gera imagens tela-1..4.png):
+  powershell -STA -ExecutionPolicy Bypass -File instalador.ps1 -Captura C:\pasta

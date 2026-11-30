@@ -1,0 +1,316 @@
+﻿# Instalador dos computadores da Valory: a lista de programas e a instalacao de cada um.
+# Arquivo em UTF-8 COM BOM (tem acentos). No Bloco de Notas: Salvar como > Codificacao "UTF-8 com BOM".
+#
+#   Com tela (recomendado):  INSTALAR.bat            -> abre o instalador.ps1, que usa este arquivo
+#   Sem tela, expressa:      INSTALACAO EXPRESSA.bat
+#   Sem tela, completa:      powershell -ExecutionPolicy Bypass -File instalar.ps1
+#   Teste sem instalar nada: powershell -ExecutionPolicy Bypass -File instalar.ps1 -Teste
+param([switch]$Teste, [switch]$Expressa, [switch]$Carregar)
+
+$Kit = $PSScriptRoot
+
+# ============================== LISTA DE PROGRAMAS ==============================
+# A ordem da lista e a ordem de instalacao (Office primeiro, DWG TrueView por ultimo porque pede cliques).
+# Grupo = cartao onde aparece na tela.  Icone = arquivo em icones\<Icone>.png ('valory' = V da Valory).
+# Por padrao entra na Completa e na Expressa. Expressa=$false tira da expressa.
+# Opcional=$true: nao entra em nenhuma das duas, so aparece para marcar na Personalizada.
+# Tipo: winget | loja (Microsoft Store) | extra (arquivo em extras\) | token | complemento | tarefa
+$Catalogo = @(
+    @{ Nome = 'Microsoft Office';                  Grupo = 'Escritório e comunicação'; Icone = 'office';        Tipo = 'extra'; Arquivo = 'OfficeSetup.exe'; AppPath = 'WINWORD.EXE' }
+    @{ Nome = 'Visual C++ (2012 e 2015+)';         Grupo = 'Componentes técnicos';     Icone = 'vcredist';      Tipo = 'winget'; Id = 'Microsoft.VCRedist.2012.x86', 'Microsoft.VCRedist.2012.x64', 'Microsoft.VCRedist.2015+.x86', 'Microsoft.VCRedist.2015+.x64' }
+    @{ Nome = '.NET 8 e 10';                       Grupo = 'Componentes técnicos';     Icone = 'dotnet';        Tipo = 'winget'; Id = 'Microsoft.DotNet.DesktopRuntime.8', 'Microsoft.DotNet.DesktopRuntime.10' }
+    @{ Nome = 'Java';                              Grupo = 'Componentes técnicos';     Icone = 'java';          Tipo = 'winget'; Id = 'Oracle.JavaRuntimeEnvironment' }
+    @{ Nome = 'Google Chrome';                     Grupo = 'Navegadores';              Icone = 'chrome';        Tipo = 'winget'; Id = 'Google.Chrome' }
+    @{ Nome = 'Mozilla Firefox';                   Grupo = 'Navegadores';              Icone = 'firefox';       Tipo = 'winget'; Id = 'Mozilla.Firefox.pt-BR'; Opcional = $true }
+    @{ Nome = 'Brave';                             Grupo = 'Navegadores';              Icone = 'brave';         Tipo = 'winget'; Id = 'Brave.Brave'; Opcional = $true }
+    @{ Nome = 'Google Drive';                      Grupo = 'Google';                   Icone = 'drive';         Tipo = 'winget'; Id = 'Google.GoogleDrive' }
+    @{ Nome = 'Google Earth Pro';                  Grupo = 'Google';                   Icone = 'earth';         Tipo = 'winget'; Id = 'Google.EarthPro' }
+    @{ Nome = 'Área de Trabalho Remota do Chrome'; Grupo = 'Google';                   Icone = 'remotedesktop'; Tipo = 'winget'; Id = 'Google.ChromeRemoteDesktopHost' }
+    # precisa do Outlook do Office; o winget exige o pacote Microsoft.Office (que falha), por isso sem dependencias
+    @{ Nome = 'Google Workspace Sync (Outlook)';   Grupo = 'Google';                   Icone = 'workspace';     Tipo = 'winget'; Id = 'Google.WorkspaceSyncForMicrosoftOutlook'; PrecisaOutlook = $true; SemDependencias = $true }
+    @{ Nome = 'Outlook (novo)';                    Grupo = 'Escritório e comunicação'; Icone = 'outlook';       Tipo = 'winget'; Id = 'Microsoft.Outlook' }
+    @{ Nome = 'WhatsApp';                          Grupo = 'Escritório e comunicação'; Icone = 'whatsapp';      Tipo = 'loja';   Id = '9NKSQGP7F2NH' }
+    @{ Nome = 'Sped Contábil';                     Grupo = 'Trabalho';                 Icone = 'sped';          Tipo = 'winget'; Id = "ReceitaFederaldoBrasil.SpedCont$([char]0xE1)bil"; Expressa = $false }
+    @{ Nome = 'Adobe Reader';                      Grupo = 'Trabalho';                 Icone = 'acrobat';       Tipo = 'winget'; Id = 'Adobe.Acrobat.Reader.64-bit' }
+    # Reserva: versao usada so se a mais nova falhar (a 6.3.1 deu erro 404 em 23/11/2026)
+    @{ Nome = 'PDF Creator';                       Grupo = 'Trabalho';                 Icone = 'pdfcreator';    Tipo = 'winget'; Id = 'Avanquestpdfforge.PDFCreator-Free'; Reserva = '6.3.0' }
+    @{ Nome = 'Tesseract OCR';                     Grupo = 'Trabalho';                 Icone = '';              Tipo = 'winget'; Id = 'UB-Mannheim.TesseractOCR'; Expressa = $false }
+    @{ Nome = 'Python';                            Grupo = 'Trabalho';                 Icone = 'python';        Tipo = 'winget'; Id = 'Python.PythonInstallManager'; Expressa = $false }
+    @{ Nome = '7-Zip';                             Grupo = 'Utilitários';              Icone = '7zip';          Tipo = 'winget'; Id = '7zip.7zip' }
+    @{ Nome = 'Lightshot';                         Grupo = 'Utilitários';              Icone = 'lightshot';     Tipo = 'winget'; Id = 'Skillbrains.Lightshot' }
+    @{ Nome = 'Image Resizer';                     Grupo = 'Utilitários';              Icone = '';              Tipo = 'winget'; Id = 'BriceLambson.ImageResizerforWindows' }
+    @{ Nome = 'FastStone Photo Resizer';           Grupo = 'Utilitários';              Icone = 'faststone';     Tipo = 'extra'; Arquivo = 'FSResizerSetup44.exe'; Argumentos = '/S'; Detecta = 'FastStone Photo Resizer*' }
+    @{ Nome = 'TreeSize Free';                     Grupo = 'Utilitários';              Icone = 'treesize';      Tipo = 'winget'; Id = 'JAMSoftware.TreeSize.Free'; Expressa = $false }
+    @{ Nome = 'Driver Booster';                    Grupo = 'Utilitários';              Icone = 'driverbooster'; Tipo = 'winget'; Id = 'IObit.DriverBooster' }
+    @{ Nome = 'Speccy';                            Grupo = 'Utilitários';              Icone = 'speccy';        Tipo = 'winget'; Id = 'Piriform.Speccy' }
+    @{ Nome = 'Token A3 (SafeNet)';                Grupo = 'Valory';                   Icone = 'safenet';       Tipo = 'token'; Expressa = $false }
+    @{ Nome = 'Complemento do dashboard';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'complemento' }
+    @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
+    # ponytail: pede cliques; o instalador da Autodesk nao tem modo silencioso confirmado
+    @{ Nome = 'DWG TrueView';                      Grupo = 'Trabalho';                 Icone = 'dwg';           Tipo = 'extra'; Arquivo = 'DWG trueView.exe'; Detecta = '*DWG TrueView*'; Interativo = $true }
+)
+$Grupos = 'Navegadores', 'Google', 'Escritório e comunicação', 'Trabalho', 'Utilitários', 'Valory', 'Componentes técnicos'
+$PendenciasFixas = 'CertiPlugin', 'Login das contas: Google Drive, Office, Outlook, WhatsApp'
+foreach ($it in $Catalogo) {
+    if ($it.Opcional) { $it.Completa = $false; $it.Expressa = $false }
+    if ($null -eq $it.Completa) { $it.Completa = $true }
+    if ($null -eq $it.Expressa) { $it.Expressa = $it.Completa }
+}
+
+# ============================== INSTALACAO ==============================
+$JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao / ja instalado
+$Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
+$NomeTarefa = 'Valory - Atualizar programas'
+$Saida      = if ($Carregar) { 'Out-Null' } else { 'Out-Host' }   # na tela, a saida do winget nao aparece
+
+# Instaladores grandes: ficam fora do GitHub (so no pen drive/Drive). Rodando pelo comando da internet,
+# o arquivo que faltar e baixado da area de downloads do repositorio e so e usado se a impressao digital
+# (SHA256) bater. Para trocar um deles: suba o novo arquivo no release "instaladores" e atualize o Sha256 aqui.
+$Downloads = 'https://github.com/amarildo-gif/valory-instalador/releases/download/instaladores'
+$ZipToken  = 'token\SafeNet Authentication Client_10.9.4482.0_X64_msi_en-US.zip'
+$Grandes = @{
+    'extras\OfficeSetup.exe'      = @{ Nome = 'OfficeSetup.exe';             Sha256 = '9920F51DA68870E39767B850F8112ED23DAB5BD3F3328EB9D23654F35311A284' }
+    'extras\FSResizerSetup44.exe' = @{ Nome = 'FSResizerSetup44.exe';        Sha256 = '3D82794FF316CE7BFFB8B0C4ED6FA18BBE46840040473AEFFED68D0E4D44198A' }
+    'extras\DWG trueView.exe'     = @{ Nome = 'DWG-TrueView.exe';            Sha256 = '7F3EE5470C41A0713A45A8AD12BE79239838B943F5E5742B222D1D560D721FCA' }
+    $ZipToken                     = @{ Nome = 'SafeNet-10.9.4482.0-x64.zip'; Sha256 = '570FDC4058CC85AB2C4579B4563E97E60E9FCFFD271DE57E52927D08A203A460' }
+}
+# Caminho do arquivo do kit; se faltar e for um dos grandes, baixa e confere. $null = nao tem.
+function Get-ArquivoKit($rel) {
+    $f = Join-Path $Kit $rel
+    if (Test-Path -LiteralPath $f) { return $f }
+    $g = $Grandes[$rel]; if (-not $g) { return $null }
+    New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+    $tmp = "$f.baixando"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        (New-Object Net.WebClient).DownloadFile("$Downloads/$($g.Nome)", $tmp)
+    } catch { return $null }
+    if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $g.Sha256) { return $null }   # arquivo trocado: nao usa
+    Move-Item -LiteralPath $tmp -Destination $f -Force
+    $f
+}
+
+function Initialize-Winget {
+    # computador novo: o winget pode ainda nao estar ativo
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction SilentlyContinue
+    }
+    [bool](Get-Command winget -ErrorAction SilentlyContinue)
+}
+
+function Test-Registro($padrao) {
+    [bool](Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+           Where-Object DisplayName -like $padrao)
+}
+# Roda um instalador e espera SO ele (o -Wait do Start-Process esperaria tambem o que ele deixa aberto,
+# como o V da bandeja do complemento, e a instalacao travaria). Devolve o codigo de saida.
+function Invoke-Processo($arquivo, $argumentos, [switch]$Oculto) {
+    $o = @{ FilePath = $arquivo; PassThru = $true }
+    if ($argumentos) { $o.ArgumentList = $argumentos }
+    if ($Oculto) { $o.WindowStyle = 'Hidden' }
+    $p = Start-Process @o
+    $null = $p.Handle   # sem isso o ExitCode pode vir vazio
+    $p.WaitForExit()
+    $p.ExitCode
+}
+function Test-AppPath($exe) { Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe" }
+function Test-Complemento { (Test-Path 'HKCU:\Software\Classes\valory-pasta') -and (Test-Path (Join-Path $env:LOCALAPPDATA 'Valory\abrir-pasta.vbs')) }
+
+# Codigos dos pacotes do winget/Loja instalados (uma consulta so; usada pela tela)
+function Get-IdsWinget {
+    $set = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $f = Join-Path $env:TEMP 'valory-instalados.json'
+    winget export -o $f --accept-source-agreements *> $null
+    if (Test-Path $f) {
+        (Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json).Sources | ForEach-Object { $_.Packages } | ForEach-Object { [void]$set.Add($_.PackageIdentifier) }
+    }
+    , $set
+}
+
+# Ja esta instalado? (rapido; para winget/Loja precisa da lista do Get-IdsWinget)
+function Test-JaInstalado($it, $ids) {
+    switch ($it.Tipo) {
+        { $_ -in 'winget', 'loja' } { if (-not $ids) { return $false }; foreach ($id in @($it.Id)) { if (-not $ids.Contains($id)) { return $false } }; return $true }
+        'extra'       { if ($it.AppPath) { return (Test-AppPath $it.AppPath) }; return (Test-Registro $it.Detecta) }
+        'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
+        'complemento' { return (Test-Complemento) }
+        'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
+    }
+    $false
+}
+
+# Modo teste: confere se da para instalar, sem instalar. Devolve $null (ok) ou o motivo.
+function Test-Item($it) {
+    switch ($it.Tipo) {
+        { $_ -in 'winget', 'loja' } {
+            $fonte = if ($it.Tipo -eq 'loja') { 'msstore' } else { 'winget' }
+            foreach ($id in @($it.Id)) {
+                winget show --id $id -e --source $fonte --accept-source-agreements *> $null
+                if ($LASTEXITCODE -ne 0) { return "$id nao encontrado" }
+                if ($it.Reserva) {
+                    winget show --id $id -e --version $it.Reserva --source $fonte --accept-source-agreements *> $null
+                    if ($LASTEXITCODE -ne 0) { return "$id versao $($it.Reserva) nao encontrada" }
+                }
+            }
+        }
+        'extra' {
+            $rel = "extras\$($it.Arquivo)"
+            if (-not (Test-Path -LiteralPath (Join-Path $Kit $rel)) -and -not $Grandes[$rel]) { return "falta $rel" }
+        }
+        'token' {
+            $zip = Get-ChildItem "$Kit\token\*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $zip) { if ($Grandes[$ZipToken]) { return $null }; return 'falta o .zip na pasta token' }   # baixa na hora
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+            $tem = [bool]($z.Entries | Where-Object FullName -like '*/Msi/x64/*.msi'); $z.Dispose()
+            if (-not $tem) { return 'MSI x64 nao encontrado no .zip' }
+        }
+        'complemento' {
+            $f = Join-Path $Kit 'extras\valory-abrir-pasta.zip'
+            if (-not (Test-Path -LiteralPath $f)) { return 'falta extras\valory-abrir-pasta.zip' }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::OpenRead($f); $tem = [bool]$z.GetEntry('Valory-abrir-pasta/instalar-abrir-pasta.cmd'); $z.Dispose()
+            if (-not $tem) { return 'instalador nao encontrado no .zip' }
+        }
+        'tarefa' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'atualizar.ps1'))) { return 'falta o atualizar.ps1' } }
+    }
+    $null
+}
+
+# Instala um item. Devolve @{ Estado = ok|tinha|pulado|falhou; Detalhe; Reiniciar; Pendente }
+function Invoke-Item($it) {
+    $r = @{ Estado = 'tinha'; Detalhe = ''; Reiniciar = $false; Pendente = $null }
+    switch ($it.Tipo) {
+        { $_ -in 'winget', 'loja' } {
+            $fonte = if ($it.Tipo -eq 'loja') { 'msstore' } else { 'winget' }
+            $erros = @(); $instalou = $false
+            foreach ($id in @($it.Id)) {
+                winget list --id $id -e --source $fonte --accept-source-agreements *> $null
+                if ($LASTEXITCODE -eq 0) { continue }
+                if ($it.PrecisaOutlook -and -not (Test-AppPath 'OUTLOOK.EXE')) {
+                    $r.Estado = 'pulado'; $r.Detalhe = 'precisa do Office instalado antes'
+                    $r.Pendente = "$($it.Nome): instale o Office e rode o instalador de novo"
+                    return $r
+                }
+                $mais = @(); if ($it.SemDependencias) { $mais += '--skip-dependencies' }
+                winget install --id $id -e @mais --source $fonte --silent --accept-package-agreements --accept-source-agreements | & $Saida
+                $c = $LASTEXITCODE
+                if ($c -ne 0 -and $JaTinha -notcontains $c -and $Reiniciar -notcontains $c -and $it.Reserva) {
+                    "a versao mais nova falhou; instalando a versao reserva $($it.Reserva)" | & $Saida
+                    winget install --id $id -e @mais --version $it.Reserva --source $fonte --silent --accept-package-agreements --accept-source-agreements | & $Saida
+                    $c = $LASTEXITCODE
+                }
+                if ($c -eq 0) { $instalou = $true }
+                elseif ($Reiniciar -contains $c) { $instalou = $true; $r.Reiniciar = $true }
+                elseif ($JaTinha -notcontains $c) { $erros += "$id (codigo $c)" }
+            }
+            if ($erros) { $r.Estado = 'falhou'; $r.Detalhe = $erros -join ', ' } elseif ($instalou) { $r.Estado = 'ok' }
+        }
+        'extra' {
+            if (Test-JaInstalado $it) { return $r }
+            $f = Get-ArquivoKit "extras\$($it.Arquivo)"
+            if (-not $f) { $r.Estado = 'falhou'; $r.Detalhe = "falta o arquivo extras\$($it.Arquivo) (ou o download falhou)"; return $r }
+            $c = Invoke-Processo $f $it.Argumentos
+            if ($it.AppPath) {
+                # Office: o instalador pode sair antes de registrar o Word/Outlook; espera ate 15 min
+                $ate = (Get-Date).AddMinutes(15)
+                while (-not (Test-AppPath $it.AppPath) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 10 }
+            }
+            if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $c -ne 0 }
+            else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c" }
+        }
+        'token' {
+            # Pelo winget o MSI falhou com codigo 2; aqui o msiexec e chamado direto, com log.
+            if (Test-JaInstalado $it) { return $r }
+            $zip = (Get-ChildItem "$Kit\token\*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+            if (-not $zip) { $zip = Get-ArquivoKit $ZipToken }
+            if (-not $zip) { $r.Estado = 'falhou'; $r.Detalhe = 'falta o .zip na pasta token (ou o download falhou)'; return $r }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::OpenRead($zip)
+            $e = $z.Entries | Where-Object FullName -like '*/Msi/x64/*.msi' | Select-Object -First 1
+            $msi = Join-Path $env:TEMP $e.Name
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $msi, $true); $z.Dispose()
+            $log = Join-Path ([Environment]::GetFolderPath('Desktop')) 'instalacao-token.log'
+            $c = Invoke-Processo 'msiexec.exe' "/i `"$msi`" /qn /norestart /l*v `"$log`""
+            if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $true }
+            else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c; mande o instalacao-token.log da Area de Trabalho" }
+        }
+        'complemento' {
+            # Copia da pasta utilitario do dashboard (la o arquivo pede login).
+            # So para o usuario atual. O .cmd dele termina com "pause"; o "<nul" pula a pausa.
+            if (Test-Complemento) { return $r }
+            $tmp = Join-Path $env:TEMP 'valory-abrir-pasta'
+            Expand-Archive -LiteralPath (Join-Path $Kit 'extras\valory-abrir-pasta.zip') -DestinationPath $tmp -Force
+            $cmd = Join-Path $tmp 'Valory-abrir-pasta\instalar-abrir-pasta.cmd'
+            [void](Invoke-Processo 'cmd.exe' "/c `"`"$cmd`" <nul`"" -Oculto)
+            if (Test-Complemento) { $r.Estado = 'ok'; $r.Pendente = 'Chrome: na primeira vez que abrir uma pasta pelo dashboard, marque "Sempre permitir"' }
+            else { $r.Estado = 'falhou'; $r.Detalhe = 'o atalho valory-pasta:// nao foi registrado' }
+        }
+        'tarefa' {
+            # Toda segunda 12h (se o PC estiver desligado, roda quando ligar). Detalhes no atualizar.ps1.
+            $pasta = Join-Path $env:ProgramData 'Valory'
+            New-Item -ItemType Directory -Force $pasta | Out-Null
+            Copy-Item -LiteralPath (Join-Path $Kit 'atualizar.ps1') -Destination $pasta -Force
+            $existia = [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue)
+            # conhost --headless: roda sem abrir janela (o Terminal do Windows 11 ignora o -WindowStyle Hidden)
+            $acao   = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$pasta\atualizar.ps1`""
+            $quando = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At '12:00'
+            $quem   = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+            $regras = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+            try {
+                Register-ScheduledTask -TaskName $NomeTarefa -Action $acao -Trigger $quando -Principal $quem -Settings $regras -Force -ErrorAction Stop | Out-Null
+                if (-not $existia) { $r.Estado = 'ok' }
+            } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
+        }
+    }
+    $r
+}
+
+if ($Carregar) { return }   # a tela (instalador.ps1) so precisa da lista e das funcoes
+
+# ============================== SEM TELA ==============================
+if (-not (Initialize-Winget)) {
+    Write-Host 'O winget nao foi encontrado. Abra a Microsoft Store, atualize o "Instalador de Aplicativo" e rode de novo.' -ForegroundColor Red
+    exit 1
+}
+$lista = if ($Teste) { $Catalogo } elseif ($Expressa) { @($Catalogo | Where-Object { $_.Expressa }) } else { @($Catalogo | Where-Object { $_.Completa }) }
+if ($Expressa) { Write-Host 'INSTALACAO EXPRESSA (sem Sped Contabil, Tesseract, Python, TreeSize e token A3)' -ForegroundColor Yellow }
+if (-not $Teste) { Write-Host 'Deixe o token A3 DESCONECTADO ate o fim da instalacao.' -ForegroundColor Yellow }
+
+$ok = @(); $tinha = @(); $falhou = @(); $pendente = @(); $pedeReinicio = $false; $n = 0
+foreach ($it in $lista) {
+    $n++
+    Write-Host "`n[$n/$($lista.Count)] $($it.Nome)" -ForegroundColor Cyan
+    if ($Teste) {
+        $m = Test-Item $it
+        if ($m) { $falhou += "$($it.Nome) ($m)" } else { $ok += $it.Nome }
+        continue
+    }
+    if ($it.Interativo) { Write-Host 'Siga a janela do instalador (aceite e clique em Instalar).' -ForegroundColor Yellow }
+    $r = Invoke-Item $it
+    switch ($r.Estado) {
+        'ok'     { $ok += $it.Nome; Write-Host 'instalado' -ForegroundColor Green }
+        'tinha'  { $tinha += $it.Nome; Write-Host 'ja instalado' }
+        'pulado' { Write-Host "pulado: $($r.Detalhe)" -ForegroundColor Yellow }
+        'falhou' { $falhou += "$($it.Nome) ($($r.Detalhe))"; Write-Host "falhou: $($r.Detalhe)" -ForegroundColor Red }
+    }
+    if ($r.Pendente) { $pendente += $r.Pendente }
+    if ($r.Reiniciar) { $pedeReinicio = $true }
+}
+
+Write-Host "`n================ RESUMO ================" -ForegroundColor Yellow
+if ($Teste) {
+    Write-Host "Encontrados: $($ok.Count) de $($lista.Count)" -ForegroundColor Green
+    if ($falhou) { Write-Host "NAO encontrados: $($falhou -join ', ')" -ForegroundColor Red }
+    exit $falhou.Count
+}
+Write-Host "Instalados agora: $($ok.Count)" -ForegroundColor Green
+Write-Host "Ja estavam instalados: $($tinha.Count)"
+if ($falhou) {
+    Write-Host "Falharam ($($falhou.Count)):" -ForegroundColor Red
+    $falhou | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+    Write-Host 'Rode de novo; o que ja foi instalado e pulado.'
+}
+Write-Host "`nFalta fazer a mao:" -ForegroundColor Yellow
+$pendente + $PendenciasFixas | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+if ($pedeReinicio) { Write-Host "`nREINICIE o computador e so depois conecte o token." -ForegroundColor Yellow }

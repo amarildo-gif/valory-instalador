@@ -1,0 +1,452 @@
+﻿# Tela do instalador Valory. Abre pelo INSTALAR.bat (que pede administrador).
+# A lista de programas e a instalacao de cada um ficam no instalar.ps1.
+# Arquivo em UTF-8 COM BOM (tem acentos).
+# Conferir a janela sem instalar nada (ela abre, clica sozinha, gera tela-1..4.png e ensaio.txt e fecha):
+#   powershell -STA -ExecutionPolicy Bypass -File instalador.ps1 -Captura C:\alguma\pasta
+param([string]$Captura)
+
+$erroLog = if ($Captura) { Join-Path $Captura 'erro.txt' } else { Join-Path ([Environment]::GetFolderPath('Desktop')) 'ERRO-instalador-valory.txt' }
+try {
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+. (Join-Path $PSScriptRoot 'instalar.ps1') -Carregar
+
+$xamlTexto = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Instalador Valory" Width="940" Height="680" MinWidth="780" MinHeight="580"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="#191C22">
+  <Window.Resources>
+    <Style x:Key="Bt" TargetType="Button">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Foreground" Value="#191C22"/>
+      <Setter Property="BorderBrush" Value="#C9CCD3"/>
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="BtPri" TargetType="Button" BasedOn="{StaticResource Bt}">
+      <Setter Property="Background" Value="#FF5921"/>
+      <Setter Property="BorderBrush" Value="#FF5921"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Cartao" TargetType="Border">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#E1E3E8"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="16"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel Name="Raiz" Background="#F1F2F5">
+    <Border DockPanel.Dock="Top" Background="#191C22" Padding="22,12">
+      <StackPanel Orientation="Horizontal">
+        <Viewbox Width="32" Height="32">
+          <Path Fill="#FF5921" Data="M903 1140 441 426 903 902 1364 426ZM903 1622 203 663 903 1324 1602 663Z"/>
+        </Viewbox>
+        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="VALORY" Foreground="White" FontSize="17" FontWeight="Bold"/>
+          <TextBlock Text="INSTALADOR" Foreground="#8A8F99" FontSize="10.5"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E1E3E8" BorderThickness="0,1,0,0" Padding="22,12">
+      <Grid>
+        <Button Name="BtVoltar" Style="{StaticResource Bt}" HorizontalAlignment="Left" Content="&#x2190;  Voltar"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Ellipse Name="P1" Width="8" Height="8" Margin="3,0"/>
+          <Ellipse Name="P2" Width="8" Height="8" Margin="3,0"/>
+          <Ellipse Name="P3" Width="8" Height="8" Margin="3,0"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Name="BtReiniciar" Style="{StaticResource Bt}" Content="Reiniciar agora" Margin="0,0,10,0" Visibility="Collapsed"/>
+          <Button Name="BtProximo" Style="{StaticResource BtPri}" Content="Próximo  &#x2192;"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Margin="26,20,26,14">
+      <!-- Tela 1: tipo de instalacao -->
+      <StackPanel Name="Tela1">
+        <TextBlock Text="Como quer configurar este computador?" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="Deixe o token A3 desconectado até o fim da instalação." Foreground="#5F6470" Margin="0,4,0,18"/>
+        <UniformGrid Columns="3">
+          <Border Name="Card1" Style="{StaticResource Cartao}" Margin="0,0,10,0" Cursor="Hand">
+            <StackPanel>
+              <TextBlock Text="&#xE7B8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
+              <TextBlock Text="Completa" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
+              <TextBlock Name="Desc1" TextWrapping="Wrap" Foreground="#5F6470"/>
+            </StackPanel>
+          </Border>
+          <Border Name="Card2" Style="{StaticResource Cartao}" Margin="5,0,5,0" Cursor="Hand">
+            <StackPanel>
+              <TextBlock Text="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
+              <TextBlock Text="Expressa" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
+              <TextBlock Name="Desc2" TextWrapping="Wrap" Foreground="#5F6470"/>
+            </StackPanel>
+          </Border>
+          <Border Name="Card3" Style="{StaticResource Cartao}" Margin="10,0,0,0" Cursor="Hand">
+            <StackPanel>
+              <TextBlock Text="&#xE9E9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
+              <TextBlock Text="Personalizada" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
+              <TextBlock Name="Desc3" TextWrapping="Wrap" Foreground="#5F6470"/>
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+        <TextBlock Name="T1Aviso" Foreground="#96280D" Margin="0,16,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <!-- Tela 2: escolher os programas -->
+      <DockPanel Name="Tela2" Visibility="Collapsed">
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Text="Escolha os programas" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Name="T2Sub" Foreground="#5F6470" Margin="0,4,0,12"/>
+          <Grid Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+              <Button Name="BtPadrao" Style="{StaticResource Bt}" Content="Padrão da empresa" Padding="12,6"/>
+              <Button Name="BtExpressa" Style="{StaticResource Bt}" Content="Expressa" Padding="12,6" Margin="8,0,0,0"/>
+              <Button Name="BtLimpar" Style="{StaticResource Bt}" Content="Limpar seleção" Padding="12,6" Margin="8,0,0,0"/>
+            </StackPanel>
+            <Grid HorizontalAlignment="Right" Width="230">
+              <TextBox Name="Busca" Padding="8,6" BorderBrush="#C9CCD3" VerticalContentAlignment="Center"/>
+              <TextBlock Name="BuscaDica" Text="Buscar programa" Foreground="#8A8F99" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
+          </Grid>
+        </StackPanel>
+        <TextBlock Name="T2Aviso" DockPanel.Dock="Bottom" Foreground="#96280D" Margin="0,6,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <WrapPanel Name="Grupos"/>
+        </ScrollViewer>
+      </DockPanel>
+
+      <!-- Tela 3: instalando -->
+      <DockPanel Name="Tela3" Visibility="Collapsed">
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Name="T3Titulo" Text="Instalando" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Name="T3Sub" Foreground="#5F6470" Margin="0,4,0,10"/>
+          <ProgressBar Name="Barra" Height="6" Foreground="#FF5921" Background="#E1E3E8" BorderThickness="0" Margin="0,0,0,12"/>
+        </StackPanel>
+        <Border Name="Resumo" DockPanel.Dock="Bottom" Style="{StaticResource Cartao}" Margin="0,12,0,0" Padding="16,12" Visibility="Collapsed">
+          <StackPanel Name="ResumoLinhas"/>
+        </Border>
+        <Border Style="{StaticResource Cartao}" Padding="16,6">
+          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Linhas"/></ScrollViewer>
+        </Border>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>
+'@
+
+$win = [Windows.Markup.XamlReader]::Parse($xamlTexto)
+$ui = @{}
+foreach ($m in [regex]::Matches($xamlTexto, ' Name="(\w+)"')) { $ui[$m.Groups[1].Value] = $win.FindName($m.Groups[1].Value) }
+
+$conv = New-Object Windows.Media.BrushConverter
+function Get-Cor($hex) { $conv.ConvertFromString($hex) }
+function New-Margem($e, $c, $d, $b) { [Windows.Thickness]::new($e, $c, $d, $b) }
+function New-Texto($texto, $cor = '#191C22', $tam = 13, $peso = 'Normal') {
+    New-Object Windows.Controls.TextBlock -Property @{ Text = $texto; Foreground = (Get-Cor $cor); FontSize = $tam; FontWeight = $peso; TextWrapping = 'Wrap'; VerticalAlignment = 'Center' }
+}
+
+$ico = Join-Path $Kit 'icones\valory.ico'
+if (Test-Path -LiteralPath $ico) { $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$ico) }
+
+# Icone do programa: PNG da pasta icones, o V da Valory, ou as iniciais
+$GeoV = [Windows.Media.Geometry]::Parse('M903 1140 441 426 903 902 1364 426ZM903 1622 203 663 903 1324 1602 663Z')
+function New-Icone($it, [double]$tam = 22) {
+    if ($it.Icone -eq 'valory') {
+        $p = New-Object Windows.Shapes.Path -Property @{ Data = $GeoV; Fill = (Get-Cor '#FF5921') }
+        return (New-Object Windows.Controls.Viewbox -Property @{ Width = $tam; Height = $tam; Child = $p })
+    }
+    $png = Join-Path $Kit "icones\$($it.Icone).png"
+    if ($it.Icone -and (Test-Path -LiteralPath $png)) {
+        $bmp = New-Object Windows.Media.Imaging.BitmapImage
+        $bmp.BeginInit(); $bmp.UriSource = [Uri]$png; $bmp.CacheOption = 'OnLoad'; $bmp.EndInit()
+        $img = New-Object Windows.Controls.Image -Property @{ Source = $bmp; Width = $tam; Height = $tam }
+        [Windows.Media.RenderOptions]::SetBitmapScalingMode($img, 'HighQuality')
+        return $img
+    }
+    $ini = (($it.Nome -replace '[^\p{L}\p{N} ]', '').Split(' ', [StringSplitOptions]::RemoveEmptyEntries) | Select-Object -First 2 | ForEach-Object { $_[0] }) -join ''
+    $t = New-Object Windows.Controls.TextBlock -Property @{ Text = $ini.ToUpper(); FontSize = 10; FontWeight = 'SemiBold'; Foreground = (Get-Cor '#B5350A'); HorizontalAlignment = 'Center'; VerticalAlignment = 'Center' }
+    New-Object Windows.Controls.Border -Property @{ Width = $tam; Height = $tam; CornerRadius = [Windows.CornerRadius]::new(5); Background = (Get-Cor '#FFEEE8'); Child = $t }
+}
+
+# Roda um bloco em segundo plano (a tela nao trava)
+function New-SegundoPlano($bloco, $argumentos) {
+    $iss = [Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $iss.ExecutionPolicy = 'Bypass'
+    $p = [powershell]::Create($iss)
+    [void]$p.AddScript($bloco)
+    foreach ($a in $argumentos) { [void]$p.AddArgument($a) }
+    $p
+}
+
+# ---------------- Tela 1 ----------------
+$ui.Desc1.Text = "Todos os programas da empresa ($(@($Catalogo | Where-Object { $_.Completa }).Count) itens)."
+$ui.Desc2.Text = "Sem Sped Contábil, Tesseract, Python, TreeSize e o token ($(@($Catalogo | Where-Object { $_.Expressa }).Count) itens)."
+$ui.Desc3.Text = 'Você marca o que instalar, inclusive Firefox e Brave.'
+$cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3 }
+function Set-Modo($m) {
+    $script:modo = $m
+    foreach ($k in 1..3) {
+        $sel = $k -eq $m
+        $cards[$k].BorderBrush = Get-Cor $(if ($sel) { '#FF5921' } else { '#E1E3E8' })
+        $cards[$k].BorderThickness = [Windows.Thickness]::new($(if ($sel) { 2 } else { 1 }))
+        $cards[$k].Padding = [Windows.Thickness]::new($(if ($sel) { 15 } else { 16 }))
+    }
+}
+foreach ($k in 1..3) { $cards[$k].Tag = $k; $cards[$k].Add_MouseLeftButtonUp({ param($s, $e) Set-Modo $s.Tag }) }
+Set-Modo 2
+
+# ---------------- Tela 2 ----------------
+$checks = New-Object System.Collections.Generic.List[object]
+foreach ($g in $Grupos) {
+    $itens = @($Catalogo | Where-Object { $_.Grupo -eq $g }); if (-not $itens) { continue }
+    $pilha = New-Object Windows.Controls.StackPanel
+    $cab = New-Texto $g '#B5350A' 13 'SemiBold'; $cab.Margin = New-Margem 0 0 0 6
+    [void]$pilha.Children.Add($cab)
+    foreach ($it in $itens) {
+        # icone | nome (quebra linha se for longo) | selo
+        $linha = New-Object Windows.Controls.Grid
+        $linha.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition -Property @{ Width = [Windows.GridLength]::new(28) }))
+        $linha.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition))
+        $linha.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition -Property @{ Width = [Windows.GridLength]::Auto }))
+        $ic = New-Icone $it 20; $ic.HorizontalAlignment = 'Left'
+        [void]$linha.Children.Add($ic)
+        $nome = New-Texto $it.Nome; [Windows.Controls.Grid]::SetColumn($nome, 1)
+        [void]$linha.Children.Add($nome)
+        $selo = New-Texto '' '#8A8F99' 11; $selo.Margin = New-Margem 6 0 0 0; $selo.TextWrapping = 'NoWrap'; [Windows.Controls.Grid]::SetColumn($selo, 2)
+        if ($it.Opcional) { $selo.Text = 'opcional' } elseif ($it.Interativo) { $selo.Text = 'pede cliques'; $selo.Foreground = Get-Cor '#8A5300' }
+        [void]$linha.Children.Add($selo)
+        $cb = New-Object Windows.Controls.CheckBox -Property @{ Content = $linha; Margin = (New-Margem 0 3 0 3); VerticalContentAlignment = 'Center'; HorizontalContentAlignment = 'Stretch'; IsChecked = [bool]$it.Completa }
+        [void]$pilha.Children.Add($cb)
+        $checks.Add(@{ It = $it; Check = $cb; Selo = $selo })
+    }
+    $cartao = New-Object Windows.Controls.Border -Property @{ Style = $win.FindResource('Cartao'); Width = 272; Margin = (New-Margem 0 0 12 12); Padding = (New-Margem 14 12 14 12); Child = $pilha }
+    [void]$ui.Grupos.Children.Add($cartao)
+}
+$ui.T2Sub.Text = 'Conferindo o que já está instalado neste computador…'
+function Set-Selecao($regra) { foreach ($c in $checks) { if ($c.Check.IsEnabled) { $c.Check.IsChecked = [bool](& $regra $c.It) } }; $ui.T2Aviso.Text = '' }
+$ui.BtPadrao.Add_Click({ Set-Selecao { param($i) $i.Completa } })
+$ui.BtExpressa.Add_Click({ Set-Selecao { param($i) $i.Expressa } })
+$ui.BtLimpar.Add_Click({ Set-Selecao { param($i) $false } })
+$ui.Busca.Add_TextChanged({
+    $q = $ui.Busca.Text.Trim()
+    $ui.BuscaDica.Visibility = if ($q) { 'Collapsed' } else { 'Visible' }
+    foreach ($c in $checks) { $c.Check.Visibility = if (-not $q -or $c.It.Nome -like "*$q*") { 'Visible' } else { 'Collapsed' } }
+})
+function Update-Instalados($ids) {
+    $n = 0
+    foreach ($c in $checks) {
+        if (Test-JaInstalado $c.It $ids) {
+            $n++; $c.Check.IsChecked = $false; $c.Check.IsEnabled = $false
+            $c.Selo.Text = 'instalado'; $c.Selo.Foreground = Get-Cor '#1F7A33'
+        }
+    }
+    $ui.T2Sub.Text = "Já instalados neste computador: $n. Os marcados serão instalados."
+}
+
+# ---------------- Tela 3 ----------------
+function New-Linhas($fila) {
+    $script:fila = $fila; $script:estados = @()
+    $ui.Linhas.Children.Clear()
+    foreach ($it in $fila) {
+        $g = New-Object Windows.Controls.Grid -Property @{ Margin = (New-Margem 0 5 0 5) }
+        $g.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition -Property @{ Width = [Windows.GridLength]::new(32) }))
+        $g.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition))
+        $g.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition -Property @{ Width = [Windows.GridLength]::Auto }))
+        $ic = New-Icone $it 22; $ic.HorizontalAlignment = 'Left'
+        $nome = New-Texto $it.Nome; [Windows.Controls.Grid]::SetColumn($nome, 1)
+        $est = New-Texto 'Na fila' '#8A8F99' 12; $est.Margin = New-Margem 0 0 10 0; [Windows.Controls.Grid]::SetColumn($est, 2)
+        [void]$g.Children.Add($ic); [void]$g.Children.Add($nome); [void]$g.Children.Add($est)
+        [void]$ui.Linhas.Children.Add($g)
+        $script:estados += $est
+    }
+    $ui.Barra.Maximum = $fila.Count; $ui.Barra.Value = 0
+    $ui.Resumo.Visibility = 'Collapsed'
+}
+function Set-Estado($t, $texto, $cor) { $t.Text = $texto; $t.Foreground = Get-Cor $cor }
+function Update-Progresso {
+    $s = $script:sync
+    for ($i = 0; $i -lt $script:fila.Count; $i++) {
+        $t = $script:estados[$i]; $r = $s.Res[$i]
+        if ($r) {
+            switch ($r.Estado) {
+                'ok'     { Set-Estado $t ([char]0x2713 + '  Instalado') '#1F7A33' }
+                'tinha'  { Set-Estado $t ([char]0x2713 + '  Já tinha') '#5F6470' }
+                'pulado' { Set-Estado $t 'Pulado' '#8A5300'; $t.ToolTip = $r.Detalhe }
+                'falhou' { Set-Estado $t ([char]0x2715 + '  Falhou') '#96280D'; $t.ToolTip = $r.Detalhe }
+            }
+        } elseif ($i -eq $s.Atual -and -not $s.Fim) {
+            Set-Estado $t $(if ($script:fila[$i].Interativo) { 'Siga a janela do instalador' } else { 'Instalando…' }) '#D23703'
+            if ($script:visto -ne $i) { $script:visto = $i; $t.BringIntoView() }
+        }
+    }
+    $ui.Barra.Value = $s.Res.Count
+    $ui.T3Sub.Text = "$($s.Res.Count) de $($script:fila.Count)"
+    if ($s.Fim) { Show-Fim }
+}
+function Show-Fim {
+    $script:rodando = $false; $script:fim = $true
+    $res = @(for ($i = 0; $i -lt $script:fila.Count; $i++) { $script:sync.Res[$i] })
+    $falhas = @(for ($i = 0; $i -lt $res.Count; $i++) { if ($res[$i].Estado -eq 'falhou') { "$($script:fila[$i].Nome): $($res[$i].Detalhe)" } })
+    $nOk = @($res | Where-Object { $_.Estado -eq 'ok' }).Count
+    $nTinha = @($res | Where-Object { $_.Estado -eq 'tinha' }).Count
+    $pend = @($res | ForEach-Object { $_.Pendente } | Where-Object { $_ }) + $PendenciasFixas
+    $reiniciar = [bool]($res | Where-Object { $_.Reiniciar })
+    $ui.T3Titulo.Text = if ($falhas.Count -eq 1) { 'Terminou com 1 falha' } elseif ($falhas) { "Terminou com $($falhas.Count) falhas" } else { 'Pronto' }
+    $ui.T3Sub.Text = "Instalados agora: $nOk  " + [char]0x00B7 + "  Já tinha: $nTinha  " + [char]0x00B7 + "  Falharam: $($falhas.Count)"
+    $ui.ResumoLinhas.Children.Clear()
+    if ($falhas) {
+        [void]$ui.ResumoLinhas.Children.Add((New-Texto 'Falharam (abra o instalador de novo: o que já foi instalado é pulado)' '#96280D' 13 'SemiBold'))
+        foreach ($f in $falhas) { [void]$ui.ResumoLinhas.Children.Add((New-Texto ([char]0x2022 + " $f") '#96280D' 12)) }
+    }
+    $cab = New-Texto 'Falta fazer à mão' '#191C22' 13 'SemiBold'; if ($falhas) { $cab.Margin = New-Margem 0 8 0 0 }
+    [void]$ui.ResumoLinhas.Children.Add($cab)
+    foreach ($p in $pend) { [void]$ui.ResumoLinhas.Children.Add((New-Texto ([char]0x2022 + " $p") '#5F6470' 12)) }
+    if ($reiniciar) {
+        $t = New-Texto 'Reinicie o computador para terminar. Só depois conecte o token A3.' '#D23703' 13 'SemiBold'; $t.Margin = New-Margem 0 8 0 0
+        [void]$ui.ResumoLinhas.Children.Add($t)
+        $ui.BtReiniciar.Visibility = 'Visible'
+    }
+    $ui.Resumo.Visibility = 'Visible'
+    $ui.BtProximo.Content = 'Concluir'; $ui.BtProximo.IsEnabled = $true
+}
+function Start-Instalacao($fila) {
+    New-Linhas $fila
+    Show-Tela 3
+    $ui.BtProximo.IsEnabled = $false
+    $script:sync = [hashtable]::Synchronized(@{ Atual = 0; Fim = $false; Res = [hashtable]::Synchronized(@{}) })
+    $script:job = New-SegundoPlano {
+        param($kit, $fila, $sync)
+        . (Join-Path $kit 'instalar.ps1') -Carregar
+        [void](Initialize-Winget)
+        for ($i = 0; $i -lt $fila.Count; $i++) {
+            $sync.Atual = $i
+            try { $r = Invoke-Item $fila[$i] } catch { $r = @{ Estado = 'falhou'; Detalhe = "$_"; Reiniciar = $false; Pendente = $null } }
+            $sync.Res[$i] = $r
+        }
+        $sync.Fim = $true
+    } @($Kit, $fila, $script:sync)
+    $script:jobH = $script:job.BeginInvoke()
+    $script:rodando = $true
+}
+
+# ---------------- Navegacao ----------------
+function Show-Tela($n) {
+    $script:tela = $n
+    $ui.Tela1.Visibility = if ($n -eq 1) { 'Visible' } else { 'Collapsed' }
+    $ui.Tela2.Visibility = if ($n -eq 2) { 'Visible' } else { 'Collapsed' }
+    $ui.Tela3.Visibility = if ($n -eq 3) { 'Visible' } else { 'Collapsed' }
+    foreach ($k in 1..3) { $ui["P$k"].Fill = Get-Cor $(if ($k -eq $n) { '#FF5921' } else { '#C9CCD3' }) }
+    $ui.BtVoltar.Visibility = if ($n -eq 2) { 'Visible' } else { 'Hidden' }
+    $ui.BtProximo.Content = switch ($n) { 1 { "Próximo  $([char]0x2192)" } 2 { 'Instalar' } 3 { 'Instalando…' } }
+}
+$ui.BtProximo.Add_Click({
+    switch ($script:tela) {
+        1 {
+            if ($script:modo -eq 3) { Show-Tela 2 }
+            elseif ($script:modo -eq 1) { Start-Instalacao @($Catalogo | Where-Object { $_.Completa }) }
+            else { Start-Instalacao @($Catalogo | Where-Object { $_.Expressa }) }
+        }
+        2 {
+            $marcados = @($checks | Where-Object { $_.Check.IsChecked } | ForEach-Object { $_.It })
+            if (-not $marcados) { $ui.T2Aviso.Text = 'Marque pelo menos um programa.'; return }
+            Start-Instalacao @($Catalogo | Where-Object { $marcados -contains $_ })   # na ordem de instalacao
+        }
+        3 { if ($script:fim) { $win.Close() } }
+    }
+})
+$ui.BtVoltar.Add_Click({ if ($script:tela -eq 2) { Show-Tela 1 } })
+$ui.BtReiniciar.Add_Click({ shutdown.exe /r /t 5 })
+$win.Add_Closing({ param($s, $e) if ($script:rodando) { $e.Cancel = $true; $ui.T3Sub.Text = 'Aguarde terminar antes de fechar.' } })
+
+# ---------------- Abrir ----------------
+$script:rodando = $false; $script:fim = $false; $script:visto = -1
+Show-Tela 1
+if (-not (Initialize-Winget)) {
+    $ui.T1Aviso.Text = 'O winget não foi encontrado. Abra a Microsoft Store, atualize o "Instalador de Aplicativo" e abra o instalador de novo.'
+    $ui.BtProximo.IsEnabled = $false
+}
+$script:det = New-SegundoPlano { param($kit) . (Join-Path $kit 'instalar.ps1') -Carregar; Get-IdsWinget } @($Kit)
+$script:detH = $script:det.BeginInvoke()
+$timer = New-Object Windows.Threading.DispatcherTimer
+$timer.Interval = [TimeSpan]::FromMilliseconds(400)
+$timer.Add_Tick({
+    if ($script:detH -and $script:detH.IsCompleted) {
+        try { Update-Instalados ($script:det.EndInvoke($script:detH))[0] } catch { $ui.T2Sub.Text = 'Não consegui conferir o que já está instalado.' }
+        $script:detH = $null
+    }
+    if ($script:rodando) { Update-Progresso }
+})
+$timer.Start()
+
+# ---------------- Captura: ensaio da janela de verdade, sem instalar nada ----------------
+# Clica sozinho em Personalizada > Proximo > (espera conferir o que ja tem) > Voltar, simula a instalacao,
+# salva tela-1..4.png e ensaio.txt na pasta e fecha.
+function Save-Tela($arquivo) {
+    $ui.Raiz.UpdateLayout()
+    $bmp = [Windows.Media.Imaging.RenderTargetBitmap]::new([int]$ui.Raiz.ActualWidth, [int]$ui.Raiz.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($ui.Raiz)
+    $enc = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $fs = [IO.File]::Create($arquivo); $enc.Save($fs); $fs.Close()
+}
+function Invoke-Clique($el) { $el.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+if ($Captura) {
+    New-Item -ItemType Directory -Force $Captura | Out-Null
+    $script:passo = 0; $script:log = @()
+    $ensaio = New-Object Windows.Threading.DispatcherTimer
+    $ensaio.Interval = [TimeSpan]::FromMilliseconds(800)
+    $ensaio.Add_Tick({
+        $script:passo++
+        if ($script:passo -eq 1) { Save-Tela (Join-Path $Captura 'tela-1.png'); $script:log += "inicio: tela $script:tela, modo $script:modo" }
+        elseif ($script:passo -eq 2) {
+            $e = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, 0, [Windows.Input.MouseButton]::Left)
+            $e.RoutedEvent = [Windows.UIElement]::MouseLeftButtonUpEvent
+            $ui.Card3.RaiseEvent($e); $script:log += "clique em Personalizada: modo $script:modo (esperado 3)"
+        }
+        elseif ($script:passo -eq 3) { Invoke-Clique $ui.BtProximo; $script:log += "clique em Proximo: tela $script:tela (esperado 2)" }
+        elseif ($script:detH -and $script:passo -lt 90) { }   # espera conferir o que ja esta instalado
+        else {
+            $ensaio.Stop()
+            Save-Tela (Join-Path $Captura 'tela-2.png'); $script:log += "tela 2: $($ui.T2Sub.Text)"
+            Invoke-Clique $ui.BtVoltar; $script:log += "clique em Voltar: tela $script:tela (esperado 1)"
+            # instalacao simulada: nada e instalado de verdade
+            $fila = @($Catalogo | Where-Object { $_.Expressa })
+            New-Linhas $fila; Show-Tela 3
+            $script:sync = @{ Atual = 4; Fim = $false; Res = @{ 0 = @{ Estado = 'ok' }; 1 = @{ Estado = 'tinha' }; 2 = @{ Estado = 'tinha' }; 3 = @{ Estado = 'ok' } } }
+            Update-Progresso; Save-Tela (Join-Path $Captura 'tela-3.png')
+            for ($i = 0; $i -lt $fila.Count; $i++) { $script:sync.Res[$i] = @{ Estado = $(if ($i % 3) { 'tinha' } else { 'ok' }) } }
+            $script:sync.Res[6] = @{ Estado = 'falhou'; Detalhe = 'exemplo de falha (simulada)' }
+            $script:sync.Res[4] = @{ Estado = 'ok'; Pendente = 'Chrome: na primeira vez que abrir uma pasta pelo dashboard, marque "Sempre permitir"'; Reiniciar = $true }
+            $script:sync.Fim = $true
+            Update-Progresso; Save-Tela (Join-Path $Captura 'tela-4.png'); $script:log += "fim simulado: $($ui.T3Titulo.Text) / botao: $($ui.BtProximo.Content)"
+            $script:log | Set-Content (Join-Path $Captura 'ensaio.txt') -Encoding UTF8
+            Invoke-Clique $ui.BtProximo   # Concluir fecha a janela
+        }
+    })
+    $ensaio.Start()
+}
+
+[void]$win.ShowDialog()
+
+} catch {
+    "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $_`r`n$($_.ScriptStackTrace)" | Out-File -FilePath $erroLog -Encoding UTF8
+    throw
+}
