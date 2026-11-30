@@ -3,7 +3,8 @@
 # Arquivo em UTF-8 COM BOM (tem acentos).
 # Conferir a janela sem instalar nada (ela abre, clica sozinha, gera tela-1..4.png e ensaio.txt e fecha):
 #   powershell -STA -ExecutionPolicy Bypass -File instalador.ps1 -Captura C:\alguma\pasta
-param([string]$Captura)
+# -Auto Expressa: comeca a instalacao sozinha, sem clique (usado depois do Preparar Windows).
+param([string]$Captura, [ValidateSet('Expressa', 'Completa')][string]$Auto)
 
 $erroLog = if ($Captura) { Join-Path $Captura 'erro.txt' } else { Join-Path ([Environment]::GetFolderPath('Desktop')) 'ERRO-instalador-valory.txt' }
 try {
@@ -396,7 +397,11 @@ $win.Add_Closing({ param($s, $e) if ($script:rodando) { $e.Cancel = $true; $ui.T
 $script:rodando = $false; $script:fim = $false; $script:visto = -1
 Show-Tela 1
 $script:wingetOk = Initialize-Winget
-if (-not $script:wingetOk) {
+$script:autoLigado = [bool]$Auto -and -not $Captura   # o ensaio nunca instala de verdade (nome diferente de $Auto: PowerShell nao diferencia maiusculas)
+if ($script:autoLigado) {
+    $script:autoProxima = (Get-Date).AddSeconds(15)
+    $ui.T1Aviso.Text = if ($script:wingetOk) { "Instalação $Auto automática: começando…" } else { 'Instalação automática: esperando o Windows deixar o winget pronto (num computador novo leva alguns minutos)…' }
+} elseif (-not $script:wingetOk) {
     $ui.T1Aviso.Text = 'O winget não foi encontrado. Abra a Microsoft Store, atualize o "Instalador de Aplicativo" e abra o instalador de novo.'
 }
 $script:det = New-SegundoPlano { param($kit) . (Join-Path $kit 'instalar.ps1') -Carregar; Get-IdsWinget } @($Kit)
@@ -409,6 +414,10 @@ $timer.Add_Tick({
         $script:detH = $null
     }
     if ($script:rodando) { Update-Progresso }
+    if ($script:autoLigado -and -not $script:autoFeito) {   # -Auto: tenta o winget a cada 15 s e comeca sozinho
+        if (-not $script:wingetOk -and (Get-Date) -ge $script:autoProxima) { $script:wingetOk = Initialize-Winget; $script:autoProxima = (Get-Date).AddSeconds(15) }
+        if ($script:wingetOk) { $script:autoFeito = $true; Invoke-Modo $(if ($Auto -eq 'Completa') { 1 } else { 2 }) }
+    }
 })
 $timer.Start()
 

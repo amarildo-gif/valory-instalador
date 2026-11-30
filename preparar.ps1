@@ -36,7 +36,8 @@
 
     # Nome do grupo de administradores no idioma deste Windows (Administradores, Administrators...)
     $adm = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
-    $instalador = '$u=''https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1''; ' +
+    # Abre o instalador ja na Expressa (padrao da empresa), comecando sozinho
+    $instalador = '$env:VALORY_MODO=''Expressa''; $u=''https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1''; ' +
         'Write-Host ''Instalador Valory: esperando a internet (conecte o Wi-Fi ou o cabo)...''; ' +
         'while ($true) { try { $c = Invoke-RestMethod $u -UseBasicParsing; break } catch { Start-Sleep 5 } }; Invoke-Expression $c'
 

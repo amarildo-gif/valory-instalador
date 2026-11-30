@@ -25,8 +25,9 @@ primeira vez que o computador liga.
 - Ele pergunta: nome do computador (ex.: VALORY-SP-01) e usuario do funcionario
   (ex.: joao.silva). Depois reinicia e faz o resto sozinho: portugues, teclado
   ABNT2, horario de Brasilia, sem conta Microsoft, privacidade desligada, usuario
-  local ADMINISTRADOR. Entra sozinho e abre o instalador Valory (se estiver sem
-  internet, ele espera conectar).
+  local ADMINISTRADOR. Entra sozinho e ja COMECA A INSTALACAO EXPRESSA (padrao
+  da empresa), sem ninguem clicar; se estiver sem internet, espera conectar.
+  Se aparecer o pedido de administrador, clique em Sim.
 - O usuario nasce SEM SENHA. O Preparar tenta fazer o Windows pedir a senha no
   proximo login; se nao pedir, crie em Ctrl+Alt+Del > Alterar uma senha.
 - Se ele recusar dizendo "ja foi configurado" num notebook novo, mande foto da
