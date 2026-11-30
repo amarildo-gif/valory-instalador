@@ -311,7 +311,7 @@ function Invoke-Item($it) {
             # (o Chrome Remote Desktop e a Assistencia Rapida ficam com a tela preta nelas).
             # Atalho "Suporte Valory": o funcionario clica, ve o ID e a senha do atendimento (muda a cada vez)
             # e manda para o suporte. Sem senha fixa: ninguem entra sem a pessoa passar a senha da hora.
-            if (Test-JaInstalado $it) { return $r }
+            if (Test-JaInstalado $it) { Remove-IconeRustDesk; return $r }
             $exe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
             if (-not (Test-Path -LiteralPath $exe)) {
                 $f = Get-ArquivoKit "extras\$($it.Arquivo)"
@@ -331,10 +331,16 @@ function Invoke-Item($it) {
             New-Item -ItemType Directory -Force $pasta | Out-Null
             Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
             New-AtalhoSuporte $exe (Join-Path $pasta 'valory.ico')
+            Remove-IconeRustDesk
             $r.Estado = 'ok'
         }
     }
     $r
+}
+# O instalador do RustDesk cria o proprio icone na Area de Trabalho (a de todos os usuarios);
+# a empresa quer so o "Suporte Valory". O menu Iniciar do RustDesk fica.
+function Remove-IconeRustDesk($pastas = @([Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Desktop'))) {
+    foreach ($d in $pastas) { Remove-Item -LiteralPath (Join-Path $d 'RustDesk.lnk') -Force -ErrorAction SilentlyContinue }
 }
 function New-AtalhoSuporte($exe, $ico, $pasta = [Environment]::GetFolderPath('Desktop')) {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Suporte Valory.lnk'))

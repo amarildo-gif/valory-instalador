@@ -13,6 +13,9 @@ $log = "$PSScriptRoot\ultima-atualizacao.log"
 winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *> $log
 $codigo = $LASTEXITCODE
 
+# Se o RustDesk se atualizar sozinho, ele recria o icone dele na Area de Trabalho: fica so o "Suporte Valory".
+Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'RustDesk.lnk') -Force -ErrorAction SilentlyContinue
+
 # Resumo para a planilha "Computadores Valory" (so envia; o instalador copia o relatorio.ps1 junto)
 $rel = Join-Path $PSScriptRoot 'relatorio.ps1'
 if (Test-Path -LiteralPath $rel) {
