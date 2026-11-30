@@ -340,6 +340,12 @@ function Show-Fim {
     }
     $ui.Resumo.Visibility = 'Visible'
     $ui.BtProximo.Content = 'Concluir'; $ui.BtProximo.IsEnabled = $true
+    if (-not $Captura) {   # resumo para a planilha "Computadores Valory", em segundo plano (o ensaio nao manda)
+        $nomeModo = @{ 1 = 'Completa'; 2 = 'Expressa'; 3 = 'Personalizada' }[$script:modo]
+        $script:envioPs = New-SegundoPlano { param($kit, $t, $r, $f, $p, $v) . (Join-Path $kit 'instalar.ps1') -Carregar; [void](Send-Relatorio $t $r $f $p $v) } `
+            @($Kit, "Instalação $nomeModo", "$($ui.T3Titulo.Text). $($ui.T3Sub.Text)", $falhas, $pend, $VersaoKit)
+        $script:envio = $script:envioPs.BeginInvoke()
+    }
 }
 function Start-Instalacao($fila) {
     New-Linhas $fila
@@ -454,6 +460,7 @@ if ($Captura) {
 }
 
 [void]$win.ShowDialog()
+if ($script:envio) { [void]$script:envio.AsyncWaitHandle.WaitOne(20000) }   # deixa o resumo terminar de ir para a planilha
 
 } catch {
     "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $_`r`n$($_.ScriptStackTrace)" | Out-File -FilePath $erroLog -Encoding UTF8

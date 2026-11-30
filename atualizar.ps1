@@ -9,4 +9,16 @@ foreach ($id in 'NitroSoftware.NitroPro', 'Thales.SafeNetAuthenticationClient') 
     winget pin add --id $id -e --blocking --accept-source-agreements *> $null   # ja travado ou nao instalado: ignora
 }
 
-winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *> "$PSScriptRoot\ultima-atualizacao.log"
+$log = "$PSScriptRoot\ultima-atualizacao.log"
+winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *> $log
+$codigo = $LASTEXITCODE
+
+# Resumo para a planilha "Computadores Valory" (so envia; o instalador copia o relatorio.ps1 junto)
+$rel = Join-Path $PSScriptRoot 'relatorio.ps1'
+if (Test-Path -LiteralPath $rel) {
+    . $rel
+    $linhas = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
+    $falhas = @($linhas | Where-Object { $_ -match 'falh|fail|erro|error' } | Select-Object -First 5 | ForEach-Object { $_.Trim() })
+    $atualizados = @($linhas | Where-Object { $_ -match 'xito|Successfully installed' }).Count
+    [void](Send-Relatorio 'Atualização semanal' "Atualizados: $atualizados (código $codigo)" $falhas $null '')
+}

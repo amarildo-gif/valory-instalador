@@ -8,6 +8,8 @@
 param([switch]$Teste, [switch]$Expressa, [switch]$Carregar)
 
 $Kit = $PSScriptRoot
+. (Join-Path $Kit 'relatorio.ps1')   # Send-Relatorio: resumo para a planilha "Computadores Valory"
+$VersaoKit = if (Test-Path -LiteralPath (Join-Path $Kit 'versao.txt')) { (Get-Content -LiteralPath (Join-Path $Kit 'versao.txt') -TotalCount 1).Trim() } else { 'pen drive' }
 
 # ============================== LISTA DE PROGRAMAS ==============================
 # A ordem da lista e a ordem de instalacao (Office primeiro, DWG TrueView por ultimo porque pede cliques).
@@ -47,6 +49,7 @@ $Catalogo = @(
     @{ Nome = 'Complemento do dashboard';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'complemento' }
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
+    @{ Nome = 'Atalho do suporte remoto';          Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'suporte'; Pendente = 'Suporte sem ninguém no computador: entre em remotedesktop.google.com/access com a conta da empresa e crie o PIN' }
     # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
     # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
     # subido no release "instaladores" e ganhar uma linha em $Grandes.
@@ -142,6 +145,7 @@ function Test-JaInstalado($it, $ids) {
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
         'limpeza'     { return [bool](Get-ScheduledTask -TaskName $NomeLimpeza -ErrorAction SilentlyContinue) }
+        'suporte'     { return (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.url')) }
     }
     $false
 }
@@ -181,6 +185,7 @@ function Test-Item($it) {
         }
         'tarefa' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'atualizar.ps1'))) { return 'falta o atualizar.ps1' } }
         'limpeza' { foreach ($f in 'limpeza.bat', 'limpeza.ico') { if (-not (Test-Path -LiteralPath (Join-Path $Kit "extras\$f"))) { return "falta extras\$f" } } }
+        'suporte' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
     }
     $null
 }
@@ -263,7 +268,7 @@ function Invoke-Item($it) {
             # Toda segunda 12h (se o PC estiver desligado, roda quando ligar). Detalhes no atualizar.ps1.
             $pasta = Join-Path $env:ProgramData 'Valory'
             New-Item -ItemType Directory -Force $pasta | Out-Null
-            Copy-Item -LiteralPath (Join-Path $Kit 'atualizar.ps1') -Destination $pasta -Force
+            Copy-Item -LiteralPath (Join-Path $Kit 'atualizar.ps1'), (Join-Path $Kit 'relatorio.ps1') -Destination $pasta -Force
             $existia = [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue)
             # conhost --headless: roda sem abrir janela (o Terminal do Windows 11 ignora o -WindowStyle Hidden)
             $acao   = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$pasta\atualizar.ps1`""
@@ -294,8 +299,22 @@ function Invoke-Item($it) {
                 if (-not $existia) { $r.Estado = 'ok' }
             } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
         }
+        'suporte' {
+            # Atalho "Suporte Valory": abre a pagina de suporte do Chrome Remote Desktop (instalado antes).
+            # O funcionario clica, recebe um codigo de 12 digitos e passa para quem vai ajudar.
+            if (Test-JaInstalado $it) { return $r }
+            $pasta = Join-Path $env:ProgramData 'Valory'
+            New-Item -ItemType Directory -Force $pasta | Out-Null
+            Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
+            New-AtalhoSuporte (Join-Path $pasta 'valory.ico')
+            $r.Estado = 'ok'; $r.Pendente = $it.Pendente
+        }
     }
     $r
+}
+function New-AtalhoSuporte($ico, $pasta = [Environment]::GetFolderPath('Desktop')) {
+    "[InternetShortcut]`r`nURL=https://remotedesktop.google.com/support`r`nIconFile=$ico`r`nIconIndex=0`r`n" |
+        Set-Content -LiteralPath (Join-Path $pasta 'Suporte Valory.url') -Encoding ASCII
 }
 function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('Desktop')) {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Limpeza do computador.lnk'))
@@ -354,3 +373,5 @@ if ($falhou) {
 Write-Host "`nFalta fazer a mao:" -ForegroundColor Yellow
 $pendente + $PendenciasFixas | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
 if ($pedeReinicio) { Write-Host "`nREINICIE o computador e so depois conecte o token." -ForegroundColor Yellow }
+$modoNome = if ($Expressa) { 'Expressa' } else { 'Completa' }
+[void](Send-Relatorio "Instalação $modoNome (sem tela)" "Instalados agora: $($ok.Count) · Já tinha: $($tinha.Count) · Falharam: $($falhou.Count)" $falhou ($pendente + $PendenciasFixas) $VersaoKit)
