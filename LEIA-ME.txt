@@ -72,8 +72,10 @@ SUPORTE REMOTO
 RELATORIOS DOS COMPUTADORES
 - No fim da instalacao e toda segunda (depois da atualizacao automatica), cada
   PC manda uma linha para a planilha "Computadores Valory" (Google, conta
-  amarildo@): computador, usuario, o que falhou, o que falta fazer, disco livre,
-  erros do Windows e desligamentos inesperados dos ultimos 7 dias.
+  amarildo@): computador, usuario, o que falhou, o que falta fazer, disco livre
+  e, dos ultimos 7 dias: erros do Windows (os 5 que mais se repetem, com a
+  mensagem), drivers com problema, telas azuis (com o codigo), programas que
+  travaram, desligamentos inesperados e a saude do SSD/HD.
 - So envia: o computador nunca recebe comando por esse caminho.
 - relatorio.ps1 faz o envio. O receptor (Apps Script) fica em
   Valory\instalador-pcs-relatorios (fora do GitHub).
