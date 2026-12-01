@@ -99,6 +99,8 @@
     [IO.File]::WriteAllText($arq, $xml, (New-Object Text.UTF8Encoding $false))
     if ($teste) { Write-Host "`n(teste: arquivo de respostas em $arq; nada foi alterado)" -ForegroundColor DarkGray; return }
 
+    # quem usa este computador (vai para a aba Inventario da planilha em todo relatorio)
+    try { New-Item -ItemType Directory -Force "$env:ProgramData\Valory" | Out-Null; Set-Content -LiteralPath "$env:ProgramData\Valory\responsavel.txt" -Value $usuario } catch { }
     try { Rename-Computer -NewName $pc -Force -WarningAction SilentlyContinue } catch { Write-Host "Nao consegui trocar o nome do computador ($($_.Exception.Message)). Troque depois." -ForegroundColor Yellow }
     # reforco para pular a conta Microsoft (o Windows ignora se nao precisar)
     try { [void](reg.exe add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE' /v BypassNRO /t REG_DWORD /d 1 /f) } catch { }

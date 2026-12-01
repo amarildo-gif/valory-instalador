@@ -130,6 +130,18 @@ RELATORIOS DOS COMPUTADORES
 - relatorio.ps1 faz o envio. O receptor (Apps Script) fica em
   Valory\instalador-pcs-relatorios (fora do GitHub).
 
+INVENTARIO DOS COMPUTADORES
+- Na primeira tela do app: "Quem usa este computador?" (ex.: Claudio). Fica
+  gravado no PC (C:\ProgramData\Valory\responsavel.txt) e vai em todo relatorio.
+  O Preparar Windows grava o usuario que voce digitou nele.
+- Cartao "So inventario": manda os dados na hora, sem instalar nada. Para os PCs
+  ja em uso: rode o comando, digite o nome e clique.
+- Planilha "Computadores Valory", aba "Inventario": UMA linha por computador
+  (pelo numero de serie; na Dell, o Service Tag da etiqueta), com responsavel,
+  nome do PC, marca/modelo, serie, processador, memoria, armazenamento, disco
+  livre, Windows, usuario, ultima analise (data do ultimo envio) e tipo do envio.
+  Atualiza sozinha na instalacao, toda segunda e no "So inventario".
+
 LIMPEZA DO COMPUTADOR
 - Roda sozinha a cada 3 dias as 12:30 (se o PC estiver desligado, roda quando
   ligar), sem abrir janela. Tarefa "Valory - Limpeza do computador".

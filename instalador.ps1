@@ -85,27 +85,39 @@ $xamlTexto = @'
       <!-- Tela 1: tipo de instalacao -->
       <StackPanel Name="Tela1">
         <TextBlock Text="Como quer configurar este computador?" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock Text="Clique numa opção: Completa e Expressa já começam a instalar. Deixe o token A3 desconectado até o fim." Foreground="#5F6470" Margin="0,4,0,18" TextWrapping="Wrap"/>
-        <UniformGrid Columns="3">
-          <Border Name="Card1" Style="{StaticResource Cartao}" Margin="0,0,10,0" Cursor="Hand">
+        <TextBlock Text="Clique numa opção: Completa e Expressa já começam a instalar. Deixe o token A3 desconectado até o fim." Foreground="#5F6470" Margin="0,4,0,14" TextWrapping="Wrap"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+          <TextBlock Text="Quem usa este computador?" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBox Name="Responsavel" Width="260" Padding="8,6" BorderBrush="#C9CCD3" VerticalContentAlignment="Center"/>
+          <TextBlock Text="ex.: Claudio (vai para o inventário)" Foreground="#8A8F99" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </StackPanel>
+        <UniformGrid Columns="4">
+          <Border Name="Card1" Style="{StaticResource Cartao}" Margin="0,0,8,0" Cursor="Hand">
             <StackPanel>
               <TextBlock Text="&#xE7B8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
               <TextBlock Text="Completa" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
               <TextBlock Name="Desc1" TextWrapping="Wrap" Foreground="#5F6470"/>
             </StackPanel>
           </Border>
-          <Border Name="Card2" Style="{StaticResource Cartao}" Margin="5,0,5,0" Cursor="Hand">
+          <Border Name="Card2" Style="{StaticResource Cartao}" Margin="4,0,4,0" Cursor="Hand">
             <StackPanel>
               <TextBlock Text="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
               <TextBlock Text="Expressa" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
               <TextBlock Name="Desc2" TextWrapping="Wrap" Foreground="#5F6470"/>
             </StackPanel>
           </Border>
-          <Border Name="Card3" Style="{StaticResource Cartao}" Margin="10,0,0,0" Cursor="Hand">
+          <Border Name="Card3" Style="{StaticResource Cartao}" Margin="4,0,4,0" Cursor="Hand">
             <StackPanel>
               <TextBlock Text="&#xE9E9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
               <TextBlock Text="Personalizada" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
               <TextBlock Name="Desc3" TextWrapping="Wrap" Foreground="#5F6470"/>
+            </StackPanel>
+          </Border>
+          <Border Name="Card4" Style="{StaticResource Cartao}" Margin="8,0,0,0" Cursor="Hand">
+            <StackPanel>
+              <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="#FF5921"/>
+              <TextBlock Text="Só inventário" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4"/>
+              <TextBlock Text="Manda os dados deste computador para a planilha. Não instala nada." TextWrapping="Wrap" Foreground="#5F6470"/>
             </StackPanel>
           </Border>
         </UniformGrid>
@@ -206,21 +218,39 @@ if (Test-Path -LiteralPath $fVersao) { $ui.Subtitulo.Text = "INSTALADOR  ·  ver
 $ui.Desc1.Text = "Padrão da empresa + extras: Sped Contábil, Tesseract, Python, TreeSize e o token ($(@($Catalogo | Where-Object { $_.Completa }).Count) itens)."
 $ui.Desc2.Text = "O padrão da empresa ($(@($Catalogo | Where-Object { $_.Expressa }).Count) itens)."
 $ui.Desc3.Text = 'Você marca o que instalar, inclusive Firefox e Brave.'
-$cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3 }
+$cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3; 4 = $ui.Card4 }
+# Quem usa este computador: fica em ProgramData\Valory\responsavel.txt e vai em todo relatorio (aba Inventario)
+$fResp = Join-Path $env:ProgramData 'Valory\responsavel.txt'
+if (Test-Path -LiteralPath $fResp) { $ui.Responsavel.Text = "$(Get-Content -LiteralPath $fResp -TotalCount 1)".Trim() }
+function Set-Aviso($texto, $cor = '#96280D') { $ui.T1Aviso.Foreground = Get-Cor $cor; $ui.T1Aviso.Text = $texto }
 function Set-Destaque($card, $sim) {
     $card.BorderBrush = Get-Cor $(if ($sim) { '#FF5921' } else { '#E1E3E8' })
     $card.BorderThickness = [Windows.Thickness]::new($(if ($sim) { 2 } else { 1 }))
     $card.Padding = [Windows.Thickness]::new($(if ($sim) { 15 } else { 16 }))
 }
-# Clicar no cartao ja age: Completa e Expressa comecam a instalar; Personalizada abre a lista.
+# Clicar no cartao ja age: Completa e Expressa comecam a instalar; Personalizada abre a lista; Só inventário envia.
 function Invoke-Modo($m) {
+    if (-not $script:autoLigado) {   # na instalacao automatica (Preparar Windows) o nome ja veio de la
+        $nome = $ui.Responsavel.Text.Trim()
+        if (-not $nome) { Set-Aviso 'Digite quem usa este computador (ex.: Claudio) antes de escolher.'; [void]$ui.Responsavel.Focus(); return }
+        if (-not $Captura) { try { New-Item -ItemType Directory -Force (Split-Path $fResp) | Out-Null; Set-Content -LiteralPath $fResp -Value $nome } catch { } }
+    }
+    if ($m -eq 4) { Start-Inventario; return }
     if (-not $script:wingetOk) { return }
     $script:modo = $m
     if ($m -eq 3) { Show-Tela 2 }
     elseif ($m -eq 1) { Start-Instalacao @($Catalogo | Where-Object { $_.Completa }) }
     else { Start-Instalacao @($Catalogo | Where-Object { $_.Expressa }) }
 }
-foreach ($k in 1..3) {
+# Só inventário: manda o relatorio agora (em segundo plano) e mostra se chegou. Nao instala nada.
+function Start-Inventario {
+    if ($script:invH) { return }   # ja esta enviando
+    if ($Captura) { Set-Aviso '(ensaio: nada enviado)' '#5F6470'; return }
+    Set-Aviso 'Enviando os dados deste computador para a planilha…' '#5F6470'
+    $script:invPs = New-SegundoPlano { param($kit, $v) . (Join-Path $kit 'instalar.ps1') -Carregar; Send-Relatorio 'Inventário' 'Só inventário (nada instalado)' $null $null $v } @($Kit, $VersaoKit)
+    $script:invH = $script:invPs.BeginInvoke()
+}
+foreach ($k in 1..4) {
     $cards[$k].Tag = $k
     $cards[$k].Add_MouseEnter({ param($s) Set-Destaque $s $true })
     $cards[$k].Add_MouseLeave({ param($s) Set-Destaque $s $false })
@@ -414,6 +444,12 @@ $timer.Add_Tick({
         $script:detH = $null
     }
     if ($script:rodando) { Update-Progresso }
+    if ($script:invH -and $script:invH.IsCompleted) {   # resposta do "Só inventário"
+        $ok = $false; try { $ok = [bool](@($script:invPs.EndInvoke($script:invH))[-1]) } catch { }
+        $script:invH = $null
+        if ($ok) { Set-Aviso "$([char]0x2713)  Inventário enviado: $($ui.Responsavel.Text.Trim()) já está na planilha. Pode fechar." '#1F7A33' }
+        else { Set-Aviso "$([char]0x2715)  Não consegui enviar (sem internet?). Clique em Só inventário de novo." }
+    }
     if ($script:autoLigado -and -not $script:autoFeito) {   # -Auto: tenta o winget a cada 15 s e comeca sozinho
         if (-not $script:wingetOk -and (Get-Date) -ge $script:autoProxima) { $script:wingetOk = Initialize-Winget; $script:autoProxima = (Get-Date).AddSeconds(15) }
         if ($script:wingetOk) { $script:autoFeito = $true; Invoke-Modo $(if ($Auto -eq 'Completa') { 1 } else { 2 }) }
@@ -443,7 +479,10 @@ if ($Captura) {
         elseif ($script:passo -eq 2) {
             $e = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, 0, [Windows.Input.MouseButton]::Left)
             $e.RoutedEvent = [Windows.UIElement]::MouseLeftButtonUpEvent
-            $ui.Card3.RaiseEvent($e); $script:log += "clique em Personalizada: tela $script:tela (esperado 2, sem Proximo)"
+            $ui.Responsavel.Text = ''
+            $ui.Card3.RaiseEvent($e); $script:log += "sem nome: tela $script:tela (esperado 1), aviso: $($ui.T1Aviso.Text)"
+            $ui.Responsavel.Text = 'Ensaio'
+            $ui.Card3.RaiseEvent($e); $script:log += "com nome, clique em Personalizada: tela $script:tela (esperado 2, sem Proximo)"
         }
         elseif ($script:passo -eq 3) { }
         elseif ($script:detH -and $script:passo -lt 90) { }   # espera conferir o que ja esta instalado
@@ -470,6 +509,7 @@ if ($Captura) {
 
 [void]$win.ShowDialog()
 if ($script:envio) { [void]$script:envio.AsyncWaitHandle.WaitOne(20000) }   # deixa o resumo terminar de ir para a planilha
+if ($script:invH) { [void]$script:invH.AsyncWaitHandle.WaitOne(20000) }     # e o "Só inventário", se fechou antes da resposta
 
 } catch {
     "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $_`r`n$($_.ScriptStackTrace)" | Out-File -FilePath $erroLog -Encoding UTF8

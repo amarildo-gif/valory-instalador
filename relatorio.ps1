@@ -13,6 +13,14 @@ function Get-Diagnostico {
     $desde = (Get-Date).AddDays(-7)
     $erros = @(Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; Level = 1, 2; StartTime = $desde } -MaxEvents 2000 -ErrorAction SilentlyContinue)
     [ordered]@{
+        # inventario: quem usa (digitado na tela do app ou no Preparar Windows) e o hardware
+        responsavel       = Get-Seguro { $f = Join-Path $env:ProgramData 'Valory\responsavel.txt'; if (Test-Path -LiteralPath $f) { "$(Get-Content -LiteralPath $f -TotalCount 1)".Trim() } else { '' } }
+        modelo            = Get-Seguro { $c = Get-CimInstance Win32_ComputerSystem; "$($c.Manufacturer) $($c.Model)".Trim() }
+        # numero de serie (na Dell, o Service Tag); valores genericos de placa-mae viram vazio
+        numeroSerie       = Get-Seguro { $n = "$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim(); if ($n -match '^(To be filled.*|Default string|System Serial Number|0+|None)?$') { '' } else { $n } }
+        processador       = Get-Seguro { ("$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)" -replace '\s+', ' ').Trim() }
+        memoriaGB         = Get-Seguro { [math]::Round(((Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum) / 1GB) }
+        armazenamento     = Get-Seguro { @(Get-PhysicalDisk | ForEach-Object { "$($_.MediaType) $([math]::Round($_.Size / 1GB)) GB ($($_.FriendlyName))" }) -join ' | ' }
         discoLivreGB      = Get-Seguro { [math]::Round((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").FreeSpace / 1GB, 1) }
         errosWindows7d    = @($erros | Where-Object LogName -eq 'System').Count
         desligamentos7d   = Get-Seguro { @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 41; StartTime = $desde } -MaxEvents 99 -ErrorAction SilentlyContinue).Count }
@@ -65,6 +73,6 @@ function Send-Relatorio($tipo, $resultado, $falhas, $pendencias, $versao) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $corpo = [Text.Encoding]::UTF8.GetBytes(($d | ConvertTo-Json -Compress))
         $resp = Invoke-RestMethod -Uri $UrlRelatorio -Method Post -Body $corpo -ContentType 'application/json; charset=utf-8' -TimeoutSec 30
-        "$resp" -eq 'ok'
+        "$resp" -like 'ok*'   # 'ok novo' / 'ok atualizado' (linha do inventario)
     } catch { $false }
 }
