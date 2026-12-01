@@ -33,6 +33,18 @@
     until ($pc -match '^(?=.*[A-Z])[A-Z0-9-]{1,15}$')
     do { $usuario = "$(Read-Host 'Usuario do funcionario (ex.: joao.silva)')".Trim().ToLower() }
     until ($usuario -match '^[a-z0-9._-]{1,20}$' -and $usuario -notmatch '^(administrador|administrator|convidado|guest|defaultuser\d*)$')
+    # Codigo da McAfee da Valory (opcional): o instalador usa para baixar a McAfee da assinatura e apaga depois.
+    # Confere na hora se tiver internet; sem internet, aceita e o instalador confere depois.
+    while ($true) {
+        $codMcAfee = "$(Read-Host 'Codigo da McAfee da Valory (Enter para pular)')".Trim()
+        if (-not $codMcAfee) { break }
+        try {
+            $resp = Invoke-RestMethod -Uri 'https://script.google.com/macros/s/AKfycbwGv4oq9X3QBFsBiNcWfc_fE_h3y9KlOmsh9kyX-0LYS5u2EyYYTT3VKkXYCsYrYkyV/exec' -Method Post -ContentType 'application/json' -TimeoutSec 30 `
+                -Body ([Text.Encoding]::UTF8.GetBytes((@{ chave = 'valory-pcs-1'; acao = 'mcafee-verificar'; codigo = $codMcAfee } | ConvertTo-Json -Compress)))
+            if ($resp.ok) { break }
+            Write-Host 'Codigo da McAfee errado. Tente de novo (ou Enter para pular).' -ForegroundColor Yellow
+        } catch { break }
+    }
 
     # Nome do grupo de administradores no idioma deste Windows (Administradores, Administrators...)
     $adm = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
@@ -101,6 +113,7 @@
 
     # quem usa este computador (vai para a aba Inventario da planilha em todo relatorio)
     try { New-Item -ItemType Directory -Force "$env:ProgramData\Valory" | Out-Null; Set-Content -LiteralPath "$env:ProgramData\Valory\responsavel.txt" -Value $usuario } catch { }
+    if ($codMcAfee) { try { Set-Content -LiteralPath "$env:ProgramData\Valory\mcafee-codigo.txt" -Value $codMcAfee } catch { } }
     try { Rename-Computer -NewName $pc -Force -WarningAction SilentlyContinue } catch { Write-Host "Nao consegui trocar o nome do computador ($($_.Exception.Message)). Troque depois." -ForegroundColor Yellow }
     # reforco para pular a conta Microsoft (o Windows ignora se nao precisar)
     try { [void](reg.exe add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE' /v BypassNRO /t REG_DWORD /d 1 /f) } catch { }

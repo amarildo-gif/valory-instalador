@@ -88,7 +88,12 @@ ARQUIVOS
 - extras\McAfee_Installer_...exe .. McAfee (assinatura da Valory, sem limite de
   computadores). O CODIGO DA ASSINATURA ESTA NO NOME DO ARQUIVO: nao renomeie e
   nunca coloque no GitHub (fica so no pen drive/Drive). Abre a janela da McAfee
-  para clicar. Pela internet aparece em "falta fazer a mao".
+  para clicar. PELA INTERNET: a tela mostra "Codigo da McAfee" (o codigo da Valory,
+  com o Amarildo). Com o codigo, o instalador baixa a McAfee de uma planilha privada
+  da conta amarildo@ e confere a assinatura digital da McAfee antes de rodar. Sem o
+  codigo, instala tudo menos a McAfee e avisa no resumo. O Preparar Windows tambem
+  pergunta o codigo (fica no PC so ate a McAfee ser instalada). Trocar o codigo ou
+  o arquivo: Valory\instalador-pcs-relatorios\enviar-mcafee.ps1 (-NovoCodigo).
   McAfee de fabrica (Dell): ela se vincula sozinha a conta do Windows e nao
   passa para a assinatura paga (conta do Gregorio). No computador novo (Preparar
   Windows) o instalador abre o desinstalador dela; reinicie e rode o instalador

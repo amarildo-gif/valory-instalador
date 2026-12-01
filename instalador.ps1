@@ -91,6 +91,11 @@ $xamlTexto = @'
           <TextBox Name="Responsavel" Width="260" Padding="8,6" BorderBrush="#C9CCD3" VerticalContentAlignment="Center"/>
           <TextBlock Text="ex.: Claudio (vai para o inventário)" Foreground="#8A8F99" VerticalAlignment="Center" Margin="10,0,0,0"/>
         </StackPanel>
+        <StackPanel Name="LinhaCodigo" Orientation="Horizontal" Margin="0,-6,0,16" Visibility="Collapsed">
+          <TextBlock Text="Código da McAfee:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBox Name="CodigoMcAfee" Width="140" Padding="8,6" BorderBrush="#C9CCD3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+          <TextBlock Text="peça ao Amarildo · em branco = instala tudo, menos a McAfee" Foreground="#8A8F99" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </StackPanel>
         <UniformGrid Columns="4">
           <Border Name="Card1" Style="{StaticResource Cartao}" Margin="0,0,8,0" Cursor="Hand">
             <StackPanel>
@@ -223,6 +228,12 @@ $cards = @{ 1 = $ui.Card1; 2 = $ui.Card2; 3 = $ui.Card3; 4 = $ui.Card4 }
 $fResp = Join-Path $env:ProgramData 'Valory\responsavel.txt'
 if (Test-Path -LiteralPath $fResp) { $ui.Responsavel.Text = "$(Get-Content -LiteralPath $fResp -TotalCount 1)".Trim() }
 function Set-Aviso($texto, $cor = '#96280D') { $ui.T1Aviso.Foreground = Get-Cor $cor; $ui.T1Aviso.Text = $texto }
+# McAfee pela internet: o arquivo so vem com o codigo da Valory. O campo so aparece quando precisa
+# (sem o arquivo no kit, sem codigo gravado pelo Preparar e sem a McAfee da assinatura instalada).
+$itMcAfee = $Catalogo | Where-Object Tipo -eq 'mcafee' | Select-Object -First 1
+$script:precisaCodigo = [bool]$itMcAfee -and -not (Get-NomeArquivo $itMcAfee) -and -not (Test-Path -LiteralPath $ArqCodigoMcAfee) -and -not (Test-JaInstalado $itMcAfee)
+if ($script:precisaCodigo) { $ui.LinhaCodigo.Visibility = 'Visible' }
+$script:codigoMcAfee = ''
 function Set-Destaque($card, $sim) {
     $card.BorderBrush = Get-Cor $(if ($sim) { '#FF5921' } else { '#E1E3E8' })
     $card.BorderThickness = [Windows.Thickness]::new($(if ($sim) { 2 } else { 1 }))
@@ -234,6 +245,17 @@ function Invoke-Modo($m) {
         $nome = $ui.Responsavel.Text.Trim()
         if (-not $nome) { Set-Aviso 'Digite quem usa este computador (ex.: Claudio) antes de escolher.'; [void]$ui.Responsavel.Focus(); return }
         if (-not $Captura) { try { New-Item -ItemType Directory -Force (Split-Path $fResp) | Out-Null; Set-Content -LiteralPath $fResp -Value $nome } catch { } }
+        $script:codigoMcAfee = ''
+        $cod = $ui.CodigoMcAfee.Text.Trim()
+        if ($script:precisaCodigo -and $cod -and $m -ne 4 -and -not $Captura) {   # confere o codigo antes de comecar
+            $win.Cursor = [Windows.Input.Cursors]::Wait
+            $v = Test-CodigoMcAfee $cod
+            $win.Cursor = $null
+            if ($v -eq 'codigo') { Set-Aviso 'Código da McAfee errado. Confira com o Amarildo, ou deixe em branco para instalar tudo menos a McAfee.'; [void]$ui.CodigoMcAfee.Focus(); return }
+            if ($v -eq 'aguarde') { Set-Aviso 'Muitas tentativas erradas do código da McAfee: espere 10 minutos.'; return }
+            if ($v -eq 'rede') { Set-Aviso 'Sem internet para conferir o código da McAfee. Conecte e clique de novo.'; return }
+            $script:codigoMcAfee = $cod
+        }
     }
     if ($m -eq 4) { Start-Inventario; return }
     if (-not $script:wingetOk) { return }
@@ -276,9 +298,13 @@ foreach ($g in $Grupos) {
         $nome = New-Texto $it.Nome; [Windows.Controls.Grid]::SetColumn($nome, 1)
         [void]$linha.Children.Add($nome)
         $selo = New-Texto '' '#8A8F99' 11; $selo.Margin = New-Margem 6 0 0 0; $selo.TextWrapping = 'NoWrap'; [Windows.Controls.Grid]::SetColumn($selo, 2)
-        if ($it.Opcional) { $selo.Text = 'opcional' } elseif (-not $it.Expressa) { $selo.Text = 'extra' } elseif ($it.Interativo) { $selo.Text = 'pede cliques'; $selo.Foreground = Get-Cor '#8A5300' }
+        $foraPenDrive = Test-SoPenDrive $it
+        if ($foraPenDrive) { $selo.Text = 'só pen drive'; $selo.Foreground = Get-Cor '#8A5300' }
+        elseif ($it.Tipo -eq 'mcafee' -and $script:precisaCodigo) { $selo.Text = 'pede o código'; $selo.Foreground = Get-Cor '#8A5300' }
+        elseif ($it.Opcional) { $selo.Text = 'opcional' } elseif (-not $it.Expressa) { $selo.Text = 'extra' } elseif ($it.Interativo) { $selo.Text = 'pede cliques'; $selo.Foreground = Get-Cor '#8A5300' }
         [void]$linha.Children.Add($selo)
-        $cb = New-Object Windows.Controls.CheckBox -Property @{ Content = $linha; Margin = (New-Margem 0 3 0 3); VerticalContentAlignment = 'Center'; HorizontalContentAlignment = 'Stretch'; IsChecked = [bool]$it.Expressa }
+        $cb = New-Object Windows.Controls.CheckBox -Property @{ Content = $linha; Margin = (New-Margem 0 3 0 3); VerticalContentAlignment = 'Center'; HorizontalContentAlignment = 'Stretch'; IsChecked = [bool]$it.Expressa -and -not $foraPenDrive }
+        if ($foraPenDrive) { $cb.IsEnabled = $false; $cb.ToolTip = 'O instalador deste programa fica só no pen drive / pasta Instaladores do Drive' }
         [void]$pilha.Children.Add($cb)
         $checks.Add(@{ It = $it; Check = $cb; Selo = $selo })
     }
@@ -352,10 +378,12 @@ function Show-Fim {
     $falhas = @(for ($i = 0; $i -lt $res.Count; $i++) { if ($res[$i].Estado -eq 'falhou') { "$($script:fila[$i].Nome): $($res[$i].Detalhe)" } })
     $nOk = @($res | Where-Object { $_.Estado -eq 'ok' }).Count
     $nTinha = @($res | Where-Object { $_.Estado -eq 'tinha' }).Count
-    $pend = @($res | ForEach-Object { $_.Pendente } | Where-Object { $_ }) + $PendenciasFixas
+    $nPulados = @($res | Where-Object { $_.Estado -eq 'pulado' }).Count + $script:pendFora.Count
+    $pend = @($res | ForEach-Object { $_.Pendente } | Where-Object { $_ }) + $script:pendFora + $PendenciasFixas
     $reiniciar = [bool]($res | Where-Object { $_.Reiniciar })
     $ui.T3Titulo.Text = if ($falhas.Count -eq 1) { 'Terminou com 1 falha' } elseif ($falhas) { "Terminou com $($falhas.Count) falhas" } else { 'Pronto' }
-    $ui.T3Sub.Text = "Instalados agora: $nOk  " + [char]0x00B7 + "  Já tinha: $nTinha  " + [char]0x00B7 + "  Falharam: $($falhas.Count)"
+    $ui.T3Sub.Text = "Instalados agora: $nOk  " + [char]0x00B7 + "  Já tinha: $nTinha  " + [char]0x00B7 + "  Falharam: $($falhas.Count)" +
+        $(if ($nPulados) { "  " + [char]0x00B7 + "  Não instalados: $nPulados (veja abaixo)" } else { '' })
     $ui.ResumoLinhas.Children.Clear()
     if ($falhas) {
         [void]$ui.ResumoLinhas.Children.Add((New-Texto 'Falharam (abra o instalador de novo: o que já foi instalado é pulado)' '#96280D' 13 'SemiBold'))
@@ -379,13 +407,27 @@ function Show-Fim {
     }
 }
 function Start-Instalacao($fila) {
+    # O que nao tem como instalar por este caminho sai da fila (nao finge que vai instalar) e vai para o resumo.
+    $script:pendFora = @()
+    $fila = @($fila | Where-Object {
+        $motivo = if ($_.Tipo -eq 'mcafee' -and $script:precisaCodigo -and -not $script:codigoMcAfee) {
+            'McAfee: não instalada, faltou o código da Valory. Abra o instalador de novo e digite o código (ou use o INSTALAR MCAFEE.bat do pen drive)'
+        } elseif (Test-SoPenDrive $_) { "$($_.Nome): só pelo pen drive ou pela pasta Instaladores do Drive" }
+        if ($motivo) { $script:pendFora += $motivo; $false } else { $true }
+    })
+    if (-not $fila) {   # sobrou nada para instalar: avisa na tela em que esta
+        $msg = 'Nada para instalar por aqui: ' + ($script:pendFora -join ' ')
+        if ($script:tela -eq 2) { $ui.T2Aviso.Text = $msg } else { Set-Aviso $msg }
+        return
+    }
     New-Linhas $fila
     Show-Tela 3
     $ui.BtProximo.IsEnabled = $false
     $script:sync = [hashtable]::Synchronized(@{ Atual = 0; Fim = $false; Res = [hashtable]::Synchronized(@{}) })
     $script:job = New-SegundoPlano {
-        param($kit, $fila, $sync)
+        param($kit, $fila, $sync, $codigo)
         . (Join-Path $kit 'instalar.ps1') -Carregar
+        $CodigoMcAfee = $codigo   # codigo da McAfee digitado na tela (o Invoke-Item le daqui)
         [void](Initialize-Winget)
         for ($i = 0; $i -lt $fila.Count; $i++) {
             $sync.Atual = $i
@@ -393,7 +435,7 @@ function Start-Instalacao($fila) {
             $sync.Res[$i] = $r
         }
         $sync.Fim = $true
-    } @($Kit, $fila, $script:sync)
+    } @($Kit, $fila, $script:sync, $script:codigoMcAfee)
     $script:jobH = $script:job.BeginInvoke()
     $script:rodando = $true
 }
@@ -424,7 +466,7 @@ $ui.BtReiniciar.Add_Click({ shutdown.exe /r /t 5 })
 $win.Add_Closing({ param($s, $e) if ($script:rodando) { $e.Cancel = $true; $ui.T3Sub.Text = 'Aguarde terminar antes de fechar.' } })
 
 # ---------------- Abrir ----------------
-$script:rodando = $false; $script:fim = $false; $script:visto = -1
+$script:rodando = $false; $script:fim = $false; $script:visto = -1; $script:pendFora = @()
 Show-Tela 1
 $script:wingetOk = Initialize-Winget
 $script:autoLigado = [bool]$Auto -and -not $Captura   # o ensaio nunca instala de verdade (nome diferente de $Auto: PowerShell nao diferencia maiusculas)

@@ -186,9 +186,51 @@ function Get-NomeArquivo($it) {
 # McAfee instalada (menos o WebAdvisor, que e so do navegador). A marca diz que foi este instalador que pos a McAfee
 # da assinatura; McAfee sem a marca e a de fabrica (ou de antes do instalador).
 $MarcaMcAfee = Join-Path $env:ProgramData 'Valory\mcafee-assinatura.txt'
+$ArqCodigoMcAfee = Join-Path $env:ProgramData 'Valory\mcafee-codigo.txt'   # gravado pelo Preparar Windows; apagado depois de usar
+
+# McAfee pela internet: o arquivo (com o codigo da assinatura no nome) fica numa planilha privada da conta Google da
+# Valory e o web app dos relatorios so entrega com o "codigo da Valory". Devolve 'ok' | 'codigo' | 'aguarde' | 'rede'.
+function Send-AcaoMcAfee($dados) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $dados.chave = 'valory-pcs-1'
+    Invoke-RestMethod -Uri $UrlRelatorio -Method Post -Body ([Text.Encoding]::UTF8.GetBytes(($dados | ConvertTo-Json -Compress))) -ContentType 'application/json; charset=utf-8' -TimeoutSec 120
+}
+function Test-CodigoMcAfee([string]$codigo) {
+    try { $r = Send-AcaoMcAfee @{ acao = 'mcafee-verificar'; codigo = "$codigo" }; if ($r.ok) { 'ok' } else { "$($r.erro)" } } catch { 'rede' }
+}
+# Baixa para extras\ e so devolve o caminho se a assinatura digital for da McAfee
+function Get-McAfeeDaValory([string]$codigo) {
+    try {
+        $sb = New-Object Text.StringBuilder; $nome = $null; $partes = 1
+        for ($p = 0; $p -lt $partes; $p++) {
+            $r = $null
+            foreach ($tentativa in 1..3) {   # o Google as vezes falha num pedaco: tenta de novo
+                try { $r = Send-AcaoMcAfee @{ acao = 'mcafee-parte'; codigo = "$codigo"; parte = $p } } catch { $r = $null }
+                if ($r.ok -or $r.erro -in 'codigo', 'aguarde') { break }
+                Start-Sleep -Seconds 3
+            }
+            if (-not $r.ok) { return $null }
+            $nome = "$($r.nome)"; $partes = [int]$r.partes; [void]$sb.Append("$($r.dados)")
+        }
+        if ($nome -notmatch '^McAfee_Installer[\w\-]*\.exe$') { return $null }   # nome esperado, sem caminho
+        $f = Join-Path $Kit "extras\$nome"
+        New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+        [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String($sb.ToString()))
+        $s = Get-AuthenticodeSignature -LiteralPath $f
+        if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*McAfee*') { Remove-Item -LiteralPath $f -Force; return $null }
+        $f
+    } catch { $null }
+}
 function Get-McAfeeInstalada {
     Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
         Where-Object { $_.DisplayName -like 'McAfee*' -and $_.DisplayName -notlike '*WebAdvisor*' -and $_.UninstallString }
+}
+
+# Item que so instala pelo pen drive/Drive e cujo arquivo nao esta aqui (ex.: Nitro pela internet)
+function Test-SoPenDrive($it) {
+    if ($it.Tipo -ne 'extra') { return $false }
+    $nome = Get-NomeArquivo $it
+    -not ($nome -and ((Test-Path -LiteralPath (Join-Path $Kit "extras\$nome")) -or $Grandes["extras\$nome"]))
 }
 
 # Ja esta instalado? (rapido; para winget/Loja precisa da lista do Get-IdsWinget)
@@ -337,15 +379,20 @@ function Invoke-Item($it) {
             }
             $nome = Get-NomeArquivo $it
             $f = if ($nome) { Get-ArquivoKit "extras\$nome" }
-            if (-not $f) {
-                $r.Estado = 'pulado'; $r.Detalhe = 'só pelo pen drive'
-                $r.Pendente = "$($it.Nome): instale pelo pen drive ou pela pasta Instaladores do Drive"
-                return $r
+            if (-not $f) {   # pela internet: baixa com o codigo da Valory (digitado na tela ou gravado pelo Preparar)
+                $cod = if ($CodigoMcAfee) { "$CodigoMcAfee" } elseif (Test-Path -LiteralPath $ArqCodigoMcAfee) { "$(Get-Content -LiteralPath $ArqCodigoMcAfee -TotalCount 1)".Trim() }
+                if ($cod) { $f = Get-McAfeeDaValory $cod }
+                if (-not $f) {
+                    $r.Estado = 'pulado'; $r.Detalhe = $(if ($cod) { 'código da Valory errado ou sem internet' } else { 'faltou o código da Valory' })
+                    $r.Pendente = 'McAfee: rode o instalador de novo digitando o código da McAfee da Valory (ou use o INSTALAR MCAFEE.bat do pen drive)'
+                    return $r
+                }
             }
             $c = Invoke-Processo $f
             if (Get-McAfeeInstalada) {
                 New-Item -ItemType Directory -Force (Split-Path $MarcaMcAfee) | Out-Null
                 "Instalada pelo instalador Valory em $(Get-Date -Format 'dd/MM/yyyy HH:mm') (arquivo da assinatura)" | Set-Content -LiteralPath $MarcaMcAfee
+                Remove-Item -LiteralPath $ArqCodigoMcAfee -Force -ErrorAction SilentlyContinue   # o codigo nao fica no PC
                 $r.Estado = 'ok'
             } else { $r.Estado = 'falhou'; $r.Detalhe = "a McAfee nao aparece instalada (codigo $c)" }
         }
