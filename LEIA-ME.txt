@@ -89,6 +89,12 @@ ARQUIVOS
   computadores). O CODIGO DA ASSINATURA ESTA NO NOME DO ARQUIVO: nao renomeie e
   nunca coloque no GitHub (fica so no pen drive/Drive). Abre a janela da McAfee
   para clicar. Pela internet aparece em "falta fazer a mao".
+  McAfee de fabrica (Dell): ela se vincula sozinha a conta do Windows e nao
+  passa para a assinatura paga (conta do Gregorio). No computador novo (Preparar
+  Windows) o instalador abre o desinstalador dela; reinicie e rode o instalador
+  de novo para por a da assinatura. Rodando a mao num PC ja em uso, ele NAO
+  desinstala a McAfee que estiver la (so avisa). A McAfee posta pelo instalador
+  fica marcada em C:\ProgramData\Valory\mcafee-assinatura.txt.
 - extras\TS-Setup.zip ..... TS-Sisreg (Tecsys). Pela internet vem do site da Tecsys
   (www.tecsys.eng.br/downloads/TS-Setup.zip); o instalador so roda se o MSI for
   da "Tecsys Engenharia LTDA". Instala em modo demonstracao: cada usuario ativa

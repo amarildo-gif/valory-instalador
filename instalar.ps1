@@ -52,9 +52,10 @@ $Catalogo = @(
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
     @{ Nome = 'Suporte remoto (RustDesk)';         Grupo = 'Valory';                   Icone = 'rustdesk';      Tipo = 'suporte'; Arquivo = 'rustdesk-1.5.3-x86_64.exe' }
-    # McAfee: o instalador baixado da conta da Valory traz o codigo da assinatura NO NOME do arquivo (nao renomear).
+    # McAfee: o instalador baixado da conta da assinatura traz o codigo dela NO NOME do arquivo (nao renomear).
     # Por isso fica so no pen drive/Drive (extras\McAfee_Installer...exe) e o nome nunca aparece aqui (repositorio publico).
-    @{ Nome = 'McAfee (antivírus)';                Grupo = 'Utilitários';              Icone = 'mcafee';        Tipo = 'extra'; ArquivoPadrao = 'McAfee_Installer*.exe'; Detecta = 'McAfee*'; Interativo = $true }
+    # A McAfee de fabrica (Dell) se vincula sozinha a conta do Windows e nao passa para a assinatura paga: sai antes.
+    @{ Nome = 'McAfee (antivírus)';                Grupo = 'Utilitários';              Icone = 'mcafee';        Tipo = 'mcafee'; ArquivoPadrao = 'McAfee_Installer*.exe'; Interativo = $true }
     # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
     # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
     # subido no release "instaladores" e ganhar uma linha em $Grandes.
@@ -182,12 +183,21 @@ function Get-NomeArquivo($it) {
     (Get-ChildItem -LiteralPath (Join-Path $Kit 'extras') -Filter $it.ArquivoPadrao -ErrorAction SilentlyContinue | Select-Object -First 1).Name
 }
 
+# McAfee instalada (menos o WebAdvisor, que e so do navegador). A marca diz que foi este instalador que pos a McAfee
+# da assinatura; McAfee sem a marca e a de fabrica (ou de antes do instalador).
+$MarcaMcAfee = Join-Path $env:ProgramData 'Valory\mcafee-assinatura.txt'
+function Get-McAfeeInstalada {
+    Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -like 'McAfee*' -and $_.DisplayName -notlike '*WebAdvisor*' -and $_.UninstallString }
+}
+
 # Ja esta instalado? (rapido; para winget/Loja precisa da lista do Get-IdsWinget)
 function Test-JaInstalado($it, $ids) {
     switch ($it.Tipo) {
         { $_ -in 'winget', 'loja' } { if (-not $ids) { return $false }; foreach ($id in @($it.Id)) { if (-not $ids.Contains($id)) { return $false } }; return $true }
         'extra'       { if ($it.AppPath) { return (Test-AppPath $it.AppPath) }; return (Test-Registro $it.Detecta) }
         'msizip'      { return (Test-Registro $it.Detecta) }
+        'mcafee'      { return [bool](Get-McAfeeInstalada) -and (Test-Path -LiteralPath $MarcaMcAfee) }
         'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
@@ -211,7 +221,7 @@ function Test-Item($it) {
                 }
             }
         }
-        { $_ -in 'extra', 'msizip' } {
+        { $_ -in 'extra', 'msizip', 'mcafee' } {
             $nome = Get-NomeArquivo $it
             if (-not $nome) { return "falta extras\$($it.ArquivoPadrao) (so no pen drive/Drive)" }
             $rel = "extras\$nome"
@@ -303,6 +313,41 @@ function Invoke-Item($it) {
             $c = Invoke-Processo 'msiexec.exe' "/i `"$msi`" /qn /norestart /l*v `"$log`""
             if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $true }
             else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c; mande o instalacao-token.log da Area de Trabalho" }
+        }
+        'mcafee' {
+            $antigas = @(Get-McAfeeInstalada)
+            if ($antigas -and (Test-Path -LiteralPath $MarcaMcAfee)) { return $r }   # ja e a da assinatura
+            if ($antigas) {
+                # So no computador novo (instalacao automatica do Preparar Windows) tira a McAfee de fabrica.
+                # Rodando a mao, a McAfee que ja esta la pode ser a certa (instalada antes deste instalador): nao mexe.
+                if (-not $env:VALORY_MODO) {
+                    $r.Pendente = 'McAfee: se a deste computador não for a da assinatura paga, desinstale em Configurações > Aplicativos, reinicie e rode o instalador de novo'
+                    return $r
+                }
+                foreach ($a in $antigas) {   # abre o desinstalador da propria McAfee (pede cliques)
+                    if (-not (Get-McAfeeInstalada | Where-Object DisplayName -eq $a.DisplayName)) { continue }   # ja saiu junto com outra
+                    $u = "$($a.UninstallString)".Trim()
+                    if ($u -match '^"([^"]+)"\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } elseif ($u -match '^(.+?\.exe)\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } else { $exe = $u; $arg = '' }
+                    try { [void](Invoke-Processo $exe $arg) } catch { }
+                }
+                $r.Estado = 'pulado'; $r.Detalhe = 'McAfee de fábrica removida'; $r.Reiniciar = $true
+                $r.Pendente = if (Get-McAfeeInstalada) { 'McAfee de fábrica: termine de desinstalar em Configurações > Aplicativos, reinicie e rode o instalador de novo' }
+                              else { 'McAfee: reinicie e rode o instalador de novo para instalar a da assinatura paga' }
+                return $r
+            }
+            $nome = Get-NomeArquivo $it
+            $f = if ($nome) { Get-ArquivoKit "extras\$nome" }
+            if (-not $f) {
+                $r.Estado = 'pulado'; $r.Detalhe = 'só pelo pen drive'
+                $r.Pendente = "$($it.Nome): instale pelo pen drive ou pela pasta Instaladores do Drive"
+                return $r
+            }
+            $c = Invoke-Processo $f
+            if (Get-McAfeeInstalada) {
+                New-Item -ItemType Directory -Force (Split-Path $MarcaMcAfee) | Out-Null
+                "Instalada pelo instalador Valory em $(Get-Date -Format 'dd/MM/yyyy HH:mm') (arquivo da assinatura)" | Set-Content -LiteralPath $MarcaMcAfee
+                $r.Estado = 'ok'
+            } else { $r.Estado = 'falhou'; $r.Detalhe = "a McAfee nao aparece instalada (codigo $c)" }
         }
         'msizip' {
             # .zip com um .msi dentro (ex.: TS-Sisreg, do site da Tecsys): instala sem cliques, so se o MSI for do fabricante certo
