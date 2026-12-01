@@ -98,7 +98,9 @@ ARQUIVOS
   passa para a assinatura paga (conta do Gregorio). No computador novo (Preparar
   Windows) o instalador abre o desinstalador dela; reinicie e rode o instalador
   de novo para por a da assinatura. Rodando a mao num PC ja em uso, ele NAO
-  desinstala a McAfee que estiver la (so avisa). A McAfee posta pelo instalador
+  desinstala a McAfee que estiver la (so avisa) - A MENOS QUE voce digite o codigo
+  da McAfee: ai ele troca (tira a antiga, pede reinicio e, rodando de novo, poe a
+  da assinatura sem pedir o codigo outra vez). A McAfee posta pelo instalador
   fica marcada em C:\ProgramData\Valory\mcafee-assinatura.txt.
 - INSTALAR MCAFEE.bat ..... so a McAfee, em qualquer PC (inclusive ja em uso):
   instala a da assinatura; se houver outra McAfee (de fabrica, vencida, na conta

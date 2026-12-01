@@ -360,10 +360,12 @@ function Invoke-Item($it) {
             $antigas = @(Get-McAfeeInstalada)
             if ($antigas -and (Test-Path -LiteralPath $MarcaMcAfee)) { return $r }   # ja e a da assinatura
             if ($antigas) {
-                # So tira a McAfee que ja esta la no computador novo (instalacao automatica do Preparar Windows) ou
-                # pelo "INSTALAR MCAFEE.bat" (troca pedida de proposito). Rodando a mao, ela pode ser a certa: nao mexe.
-                if (-not $env:VALORY_MODO -and $env:VALORY_TROCAR_MCAFEE -ne '1') {
-                    $r.Pendente = 'McAfee: se a deste computador não for a da assinatura paga, use o "INSTALAR MCAFEE.bat" do kit (ele troca)'
+                # Tira a McAfee que ja esta la (sem a marca = de fabrica ou de conta errada) no computador novo
+                # (Preparar Windows), pelo "INSTALAR MCAFEE.bat" ou quando o codigo da Valory foi digitado no app
+                # (a pessoa quer a da assinatura; se a antiga ja fosse a certa, so e reinstalada).
+                # Rodando a mao sem codigo, nao mexe.
+                if (-not $env:VALORY_MODO -and $env:VALORY_TROCAR_MCAFEE -ne '1' -and -not $CodigoMcAfee) {
+                    $r.Pendente = 'McAfee: se a deste computador não for a da assinatura paga, abra o instalador de novo e digite o código da McAfee (ele troca)'
                     return $r
                 }
                 foreach ($a in $antigas) {   # abre o desinstalador da propria McAfee (pede cliques)
@@ -372,9 +374,11 @@ function Invoke-Item($it) {
                     if ($u -match '^"([^"]+)"\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } elseif ($u -match '^(.+?\.exe)\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } else { $exe = $u; $arg = '' }
                     try { [void](Invoke-Processo $exe $arg) } catch { }
                 }
-                $r.Estado = 'pulado'; $r.Detalhe = 'McAfee de fábrica removida'; $r.Reiniciar = $true
-                $r.Pendente = if (Get-McAfeeInstalada) { 'McAfee de fábrica: termine de desinstalar em Configurações > Aplicativos, reinicie e rode o instalador de novo' }
-                              else { 'McAfee: reinicie e rode o instalador de novo para instalar a da assinatura paga' }
+                $r.Estado = 'pulado'; $r.Detalhe = 'McAfee antiga removida'; $r.Reiniciar = $true
+                # o codigo digitado fica guardado ate a McAfee da assinatura entrar (na proxima rodada nao precisa digitar)
+                if ($CodigoMcAfee) { try { New-Item -ItemType Directory -Force (Split-Path $ArqCodigoMcAfee) | Out-Null; Set-Content -LiteralPath $ArqCodigoMcAfee -Value "$CodigoMcAfee" } catch { } }
+                $r.Pendente = if (Get-McAfeeInstalada) { 'McAfee antiga: termine de desinstalar em Configurações > Aplicativos, reinicie e rode o instalador de novo' }
+                              else { 'McAfee: reinicie e rode o instalador de novo para instalar a da assinatura paga (o código já ficou guardado)' }
                 return $r
             }
             $nome = Get-NomeArquivo $it
