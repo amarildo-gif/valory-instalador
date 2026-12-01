@@ -16,7 +16,8 @@ $VersaoKit = if (Test-Path -LiteralPath (Join-Path $Kit 'versao.txt')) { (Get-Co
 # Grupo = cartao onde aparece na tela.  Icone = arquivo em icones\<Icone>.png ('valory' = V da Valory).
 # Por padrao entra na Completa e na Expressa. Expressa=$false tira da expressa.
 # Opcional=$true: nao entra em nenhuma das duas, so aparece para marcar na Personalizada.
-# Tipo: winget | loja (Microsoft Store) | extra (arquivo em extras\) | token | complemento | tarefa
+# Tipo: winget | loja (Microsoft Store) | extra (arquivo em extras\) | msizip | token | mcafee | complemento | tarefa |
+#       limpeza | suporte | fundo | onedrive | dbquieto | atalho   (cada tipo tem o seu trecho no Invoke-Item)
 $Catalogo = @(
     @{ Nome = 'Microsoft Office';                  Grupo = 'Escritório e comunicação'; Icone = 'office';        Tipo = 'extra'; Arquivo = 'OfficeSetup.exe'; AppPath = 'WINWORD.EXE' }
     @{ Nome = 'Visual C++ (2012 e 2015+)';         Grupo = 'Componentes técnicos';     Icone = 'vcredist';      Tipo = 'winget'; Id = 'Microsoft.VCRedist.2012.x86', 'Microsoft.VCRedist.2012.x64', 'Microsoft.VCRedist.2015+.x86', 'Microsoft.VCRedist.2015+.x64' }
@@ -52,6 +53,12 @@ $Catalogo = @(
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
     @{ Nome = 'Suporte remoto (RustDesk)';         Grupo = 'Valory';                   Icone = 'rustdesk';      Tipo = 'suporte'; Arquivo = 'rustdesk-1.5.3-x86_64.exe' }
+    # Ajustes do Windows. Plano de fundo: do usuario que roda o instalador. OneDrive: regra do computador todo.
+    # Glifo = desenho da fonte de icones do Windows (quando nao ha PNG).
+    @{ Nome = 'Plano de fundo Valory';             Grupo = 'Ajustes do Windows';       Icone = 'valory';        Tipo = 'fundo' }
+    @{ Nome = 'OneDrive desligado';                Grupo = 'Ajustes do Windows';       Glifo = 'E753';          Tipo = 'onedrive' }
+    @{ Nome = 'Driver Booster sem notificações';   Grupo = 'Ajustes do Windows';       Icone = 'driverbooster'; Tipo = 'dbquieto' }
+    @{ Nome = 'Atalho "Instalador Valory"';        Grupo = 'Ajustes do Windows';       Icone = 'valory';        Tipo = 'atalho' }
     # McAfee: o instalador baixado da conta da assinatura traz o codigo dela NO NOME do arquivo (nao renomear).
     # Por isso fica so no pen drive/Drive (extras\McAfee_Installer...exe) e o nome nunca aparece aqui (repositorio publico).
     # A McAfee de fabrica (Dell) se vincula sozinha a conta do Windows e nao passa para a assinatura paga: sai antes.
@@ -63,7 +70,7 @@ $Catalogo = @(
     # ponytail: pede cliques; o instalador da Autodesk nao tem modo silencioso confirmado
     @{ Nome = 'DWG TrueView';                     Grupo = 'Trabalho';                 Icone = 'dwg';           Tipo = 'extra'; Arquivo = 'DWG trueView.exe'; Detecta = '*DWG TrueView*'; Interativo = $true }
 )
-$Grupos = 'Navegadores', 'Google', 'Escritório e comunicação', 'Trabalho', 'Utilitários', 'Valory', 'Componentes técnicos'
+$Grupos = 'Navegadores', 'Google', 'Escritório e comunicação', 'Trabalho', 'Ajustes do Windows', 'Utilitários', 'Valory', 'Componentes técnicos'
 $PendenciasFixas = 'CertiPlugin', 'Login das contas: Google Drive, Office, Outlook, WhatsApp'
 foreach ($it in $Catalogo) {
     if ($it.Opcional) { $it.Completa = $false; $it.Expressa = $false }
@@ -76,6 +83,7 @@ $JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao 
 $Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
 $NomeTarefa = 'Valory - Atualizar programas'
 $NomeLimpeza = 'Valory - Limpeza do computador'
+$PastaFundos = Join-Path $env:ProgramData 'Valory\planos-de-fundo'   # as 4 imagens ficam aqui em cada computador
 $Saida      = if ($Carregar) { 'Out-Null' } else { 'Out-Host' }   # na tela, a saida do winget nao aparece
 
 # Instaladores grandes: ficam fora do GitHub (so no pen drive/Drive). Rodando pelo comando da internet,
@@ -147,9 +155,20 @@ function Initialize-Winget {
     [bool](Get-Command winget -ErrorAction SilentlyContinue)
 }
 
-function Test-Registro($padrao) {
-    [bool](Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
-           Where-Object DisplayName -like $padrao)
+# Lista de "Adicionar ou remover programas". Ler leva 0,3 s, entao e lida UMA vez e guardada
+# (antes eram 7 leituras seguidas, com a tela parada). -Atualizar le de novo.
+$script:CacheProgramas = $null
+function Get-ProgramasInstalados([switch]$Atualizar) {
+    if ($Atualizar -or $null -eq $script:CacheProgramas) {
+        $script:CacheProgramas = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+            Where-Object DisplayName | Select-Object DisplayName, UninstallString)
+    }
+    $script:CacheProgramas
+}
+function Test-Registro($padrao) { [bool](Get-ProgramasInstalados | Where-Object DisplayName -like $padrao) }
+# Tarefa agendada pelo nome, do jeito rapido (o Get-ScheduledTask leva 2 s na primeira consulta). $null = nao existe.
+function Get-Tarefa($nome) {
+    try { $svc = New-Object -ComObject Schedule.Service; $svc.Connect(); $svc.GetFolder('\').GetTask($nome) } catch { $null }
 }
 # Roda um instalador e espera SO ele (o -Wait do Start-Process esperaria tambem o que ele deixa aberto,
 # como o V da bandeja do complemento, e a instalacao travaria). Devolve o codigo de saida.
@@ -221,9 +240,85 @@ function Get-McAfeeDaValory([string]$codigo) {
         $f
     } catch { $null }
 }
-function Get-McAfeeInstalada {
-    Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+# -Guardada: usa a lista ja lida (para a tela); sem isso le de novo (durante a instalacao a lista muda)
+function Get-McAfeeInstalada([switch]$Guardada) {
+    Get-ProgramasInstalados -Atualizar:(-not $Guardada) |
         Where-Object { $_.DisplayName -like 'McAfee*' -and $_.DisplayName -notlike '*WebAdvisor*' -and $_.UninstallString }
+}
+# O instalador (e o desinstalador) da McAfee continua trabalhando depois que a primeira janela fecha: espera a McAfee
+# aparecer ($true) ou sumir ($false) da lista de programas. Para de esperar se ninguem da McAfee estiver trabalhando
+# ha 1 minuto (a pessoa cancelou). -SoJanela: so conta programa da McAfee com janela aberta (na desinstalacao os
+# servicos dela ficam rodando ate o fim). $EsperaMcAfeeMin troca o limite (testes).
+function Wait-McAfee([bool]$instalada, [switch]$SoJanela, [int]$Minutos = 25) {
+    if ($EsperaMcAfeeMin) { $Minutos = $EsperaMcAfeeMin }
+    $ate = (Get-Date).AddMinutes($Minutos); $parado = 0
+    while ((Get-Date) -lt $ate) {
+        if ([bool](Get-McAfeeInstalada) -eq $instalada) { return $true }
+        $vivos = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $c = try { $_.Company } catch { '' }
+            ($c -like '*McAfee*' -or $_.ProcessName -like 'McAfee*' -or $_.ProcessName -like 'mc-*') -and (-not $SoJanela -or $_.MainWindowHandle -ne 0)
+        })
+        if ($vivos) { $parado = 0 } else { $parado++; if ($parado -ge 6) { break } }
+        Start-Sleep -Seconds 10
+    }
+    [bool](Get-McAfeeInstalada) -eq $instalada
+}
+
+# ---- Ajustes do Windows ----
+# Grava um valor no registro criando a chave SO se ela nao existir (New-Item -Force numa chave que existe apaga o que ha nela)
+function Set-Reg($chave, $nome, $valor, $tipo) {
+    if (-not (Test-Path -LiteralPath $chave)) { New-Item -Path $chave -Force -ErrorAction SilentlyContinue | Out-Null }
+    Set-ItemProperty -LiteralPath $chave -Name $nome -Value $valor -Type $tipo -ErrorAction SilentlyContinue
+}
+# Plano de fundo do usuario atual, no estilo "preencher". Devolve se o Windows aceitou.
+function Set-PlanoDeFundo($arquivo) {
+    Set-Reg 'HKCU:\Control Panel\Desktop' 'WallpaperStyle' '10' 'String'
+    Set-Reg 'HKCU:\Control Panel\Desktop' 'TileWallpaper' '0' 'String'
+    if (-not ('Valory.Fundo' -as [type])) {
+        Add-Type -Namespace Valory -Name Fundo -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int acao, int p, string arquivo, int flags);'
+    }
+    [Valory.Fundo]::SystemParametersInfo(20, 0, $arquivo, 3)
+}
+function Test-OneDriveDesligado { (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' -ErrorAction SilentlyContinue).DisableFileSyncNGSC -eq 1 }
+# Alguem neste computador usa o OneDrive? (pasta do OneDrive com arquivos, ou Area de Trabalho/Documentos/Imagens dentro dele).
+# Nesse caso NAO se desliga: arquivo que so existe na nuvem ficaria inacessivel.
+function Test-OneDriveEmUso {
+    foreach ($p in 'Desktop', 'MyDocuments', 'MyPictures') { if ([Environment]::GetFolderPath($p) -like '*\OneDrive*') { return $true } }
+    foreach ($u in Get-ChildItem -LiteralPath (Split-Path $env:USERPROFILE) -Directory -ErrorAction SilentlyContinue) {
+        foreach ($o in Get-ChildItem -LiteralPath $u.FullName -Directory -Filter 'OneDrive*' -ErrorAction SilentlyContinue) {
+            if (Get-ChildItem -LiteralPath $o.FullName -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } | Select-Object -First 1) { return $true }
+        }
+    }
+    $false
+}
+# Desliga sem desinstalar. Para ligar de novo: apagar o valor DisableFileSyncNGSC em
+# HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive e abrir o OneDrive pelo menu Iniciar.
+function Set-OneDriveDesligado {
+    Get-Process OneDrive -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 1 'DWord'   # computador todo: nao sincroniza nem abre sozinho
+    # usuario atual: fora da inicializacao (igual ao "Desabilitar" do Gerenciador de Tarefas) e fora da lateral do Explorer
+    if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).OneDrive) {
+        Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' 'OneDrive' ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) 'Binary'
+    }
+    foreach ($c in 'HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}', 'HKCU:\Software\Classes\Wow6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}') {
+        Set-Reg $c 'System.IsPinnedToNameSpaceTree' 0 'DWord'
+    }
+}
+# Tarefas do Driver Booster que abrem avisos e propaganda. A "SkipUAC" fica: e so o atalho que abre sem pedir administrador.
+function Get-TarefasDriverBooster {
+    try {
+        $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+        @($svc.GetFolder('\').GetTasks(1) | Where-Object { $_.Name -match '^Driver Booster (Scheduler|Update)$|^IObit ' })
+    } catch { @() }
+}
+function New-AtalhoInstalador($pasta = [Environment]::GetFolderPath('CommonDesktopDirectory')) {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Instalador Valory.lnk'))
+    $lnk.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/amarildo-gif/valory-instalador/main/iniciar.ps1 | iex"'
+    $lnk.IconLocation = (Join-Path $env:ProgramData 'Valory\valory.ico') + ',0'
+    $lnk.WindowStyle = 7
+    $lnk.Description = 'Abre o Instalador Valory (baixa sempre a versao mais nova)'
+    $lnk.Save()
 }
 
 # Item que so instala pelo pen drive/Drive e cujo arquivo nao esta aqui (ex.: Nitro pela internet)
@@ -239,14 +334,35 @@ function Test-JaInstalado($it, $ids) {
         { $_ -in 'winget', 'loja' } { if (-not $ids) { return $false }; foreach ($id in @($it.Id)) { if (-not $ids.Contains($id)) { return $false } }; return $true }
         'extra'       { if ($it.AppPath) { return (Test-AppPath $it.AppPath) }; return (Test-Registro $it.Detecta) }
         'msizip'      { return (Test-Registro $it.Detecta) }
-        'mcafee'      { return [bool](Get-McAfeeInstalada) -and (Test-Path -LiteralPath $MarcaMcAfee) }
+        'mcafee'      { return [bool](Get-McAfeeInstalada -Guardada) -and (Test-Path -LiteralPath $MarcaMcAfee) }
         'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
         'complemento' { return (Test-Complemento) }
-        'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
-        'limpeza'     { return [bool](Get-ScheduledTask -TaskName $NomeLimpeza -ErrorAction SilentlyContinue) }
+        'tarefa'      { return [bool](Get-Tarefa $NomeTarefa) }
+        'limpeza'     { return [bool](Get-Tarefa $NomeLimpeza) }
         'suporte'     { return [bool](Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.lnk')) }
+        'fundo'       { return ("$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -like "$PastaFundos\*") }
+        'onedrive'    { return [bool](Test-OneDriveDesligado) }
+        'dbquieto'    { $t = @(Get-TarefasDriverBooster); return ($t.Count -gt 0 -and -not ($t | Where-Object { $_.Enabled })) }
+        'atalho'      { return (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Instalador Valory.lnk')) }
     }
     $false
+}
+
+# Situacao de todos os itens de uma vez, para a tela. Roda em SEGUNDO PLANO (antes era feito na propria tela e ela
+# ficava parada uns 6 segundos). Devolve o que ja esta instalado, o que so vem pelo pen drive e a situacao da McAfee.
+function Get-SituacaoItens {
+    $temWinget = Initialize-Winget
+    $ids = if ($temWinget) { Get-IdsWinget }
+    [void](Get-ProgramasInstalados -Atualizar)
+    $itens = @{}
+    foreach ($it in $Catalogo) { $itens[$it.Nome] = @{ Instalado = [bool](Test-JaInstalado $it $ids); SoPenDrive = [bool](Test-SoPenDrive $it) } }
+    $mc = $Catalogo | Where-Object Tipo -eq 'mcafee' | Select-Object -First 1
+    @{
+        Winget        = $temWinget
+        Itens         = $itens
+        McAfeeAntiga  = [bool](Get-McAfeeInstalada -Guardada) -and -not (Test-Path -LiteralPath $MarcaMcAfee)   # de fabrica ou de outra conta
+        PrecisaCodigo = [bool]$mc -and -not (Get-NomeArquivo $mc) -and -not (Test-Path -LiteralPath $ArqCodigoMcAfee) -and -not $itens[$mc.Nome].Instalado
+    }
 }
 
 # Modo teste: confere se da para instalar, sem instalar. Devolve $null (ok) ou o motivo.
@@ -286,6 +402,8 @@ function Test-Item($it) {
         }
         'tarefa' { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'atualizar.ps1'))) { return 'falta o atualizar.ps1' } }
         'limpeza' { foreach ($f in 'limpeza.bat', 'limpeza.ico') { if (-not (Test-Path -LiteralPath (Join-Path $Kit "extras\$f"))) { return "falta extras\$f" } } }
+        'fundo'   { foreach ($n in 1..4) { if (-not (Test-Path -LiteralPath (Join-Path $Kit "fundos\valory-$n.jpg"))) { return "falta fundos\valory-$n.jpg" } } }
+        'atalho'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
         'suporte' {
             if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' }
             $rel = "extras\$($it.Arquivo)"
@@ -298,6 +416,7 @@ function Test-Item($it) {
 # Instala um item. Devolve @{ Estado = ok|tinha|pulado|falhou; Detalhe; Reiniciar; Pendente }
 function Invoke-Item($it) {
     $r = @{ Estado = 'tinha'; Detalhe = ''; Reiniciar = $false; Pendente = $null }
+    $script:CacheProgramas = $null   # durante a instalacao a lista de programas muda: le de novo
     switch ($it.Tipo) {
         { $_ -in 'winget', 'loja' } {
             $fonte = if ($it.Tipo -eq 'loja') { 'msstore' } else { 'winget' }
@@ -374,7 +493,8 @@ function Invoke-Item($it) {
                     if ($u -match '^"([^"]+)"\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } elseif ($u -match '^(.+?\.exe)\s*(.*)$') { $exe = $Matches[1]; $arg = $Matches[2] } else { $exe = $u; $arg = '' }
                     try { [void](Invoke-Processo $exe $arg) } catch { }
                 }
-                $r.Estado = 'pulado'; $r.Detalhe = 'McAfee antiga removida'; $r.Reiniciar = $true
+                [void](Wait-McAfee $false -SoJanela -Minutos 15)   # o desinstalador continua depois que a 1a janela fecha
+                $r.Estado = 'pulado'; $r.Detalhe = 'McAfee antiga removida; falta reiniciar'; $r.Reiniciar = $true
                 # o codigo digitado fica guardado ate a McAfee da assinatura entrar (na proxima rodada nao precisa digitar)
                 if ($CodigoMcAfee) { try { New-Item -ItemType Directory -Force (Split-Path $ArqCodigoMcAfee) | Out-Null; Set-Content -LiteralPath $ArqCodigoMcAfee -Value "$CodigoMcAfee" } catch { } }
                 $r.Pendente = if (Get-McAfeeInstalada) { 'McAfee antiga: termine de desinstalar em Configurações > Aplicativos, reinicie e rode o instalador de novo' }
@@ -383,9 +503,10 @@ function Invoke-Item($it) {
             }
             $nome = Get-NomeArquivo $it
             $f = if ($nome) { Get-ArquivoKit "extras\$nome" }
+            $baixado = $false
             if (-not $f) {   # pela internet: baixa com o codigo da Valory (digitado na tela ou gravado pelo Preparar)
                 $cod = if ($CodigoMcAfee) { "$CodigoMcAfee" } elseif (Test-Path -LiteralPath $ArqCodigoMcAfee) { "$(Get-Content -LiteralPath $ArqCodigoMcAfee -TotalCount 1)".Trim() }
-                if ($cod) { $f = Get-McAfeeDaValory $cod }
+                if ($cod) { $f = Get-McAfeeDaValory $cod; $baixado = [bool]$f }
                 if (-not $f) {
                     $r.Estado = 'pulado'; $r.Detalhe = $(if ($cod) { 'código da Valory errado ou sem internet' } else { 'faltou o código da Valory' })
                     $r.Pendente = 'McAfee: rode o instalador de novo digitando o código da McAfee da Valory (ou use o INSTALAR MCAFEE.bat do pen drive)'
@@ -393,12 +514,17 @@ function Invoke-Item($it) {
                 }
             }
             $c = Invoke-Processo $f
-            if (Get-McAfeeInstalada) {
+            # O instalador da McAfee fecha a 1a janela e continua por conta propria: espera ela aparecer instalada
+            # (em 01/12 o app conferiu cedo demais e nao gravou a marca).
+            $instalou = Wait-McAfee $true
+            # o arquivo baixado tem o codigo da assinatura no nome: nao fica no computador
+            if ($baixado) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+            if ($instalou) {
                 New-Item -ItemType Directory -Force (Split-Path $MarcaMcAfee) | Out-Null
                 "Instalada pelo instalador Valory em $(Get-Date -Format 'dd/MM/yyyy HH:mm') (arquivo da assinatura)" | Set-Content -LiteralPath $MarcaMcAfee
                 Remove-Item -LiteralPath $ArqCodigoMcAfee -Force -ErrorAction SilentlyContinue   # o codigo nao fica no PC
                 $r.Estado = 'ok'
-            } else { $r.Estado = 'falhou'; $r.Detalhe = "a McAfee nao aparece instalada (codigo $c)" }
+            } else { $r.Estado = 'falhou'; $r.Detalhe = "a instalação da McAfee não terminou (cancelada? código $c). Rode de novo" }
         }
         'msizip' {
             # .zip com um .msi dentro (ex.: TS-Sisreg, do site da Tecsys): instala sem cliques, so se o MSI for do fabricante certo
@@ -488,6 +614,45 @@ function Invoke-Item($it) {
             Remove-IconeRustDesk
             $r.Estado = 'ok'
         }
+        'fundo' {
+            # Plano de fundo do usuario que esta rodando o instalador. As 4 imagens ficam em C:\ProgramData\Valory\planos-de-fundo;
+            # para trocar depois: botao direito na imagem > "Definir como plano de fundo". $FundoEscolhido (1 a 4) vem da tela.
+            $n = if ($FundoEscolhido -in 1..4) { [int]$FundoEscolhido } else { 1 }
+            $origem = Join-Path $Kit 'fundos'
+            if (-not (Test-Path -LiteralPath (Join-Path $origem "valory-$n.jpg"))) { $r.Estado = 'falhou'; $r.Detalhe = 'faltam as imagens da pasta fundos'; return $r }
+            New-Item -ItemType Directory -Force $PastaFundos | Out-Null
+            Copy-Item -Path (Join-Path $origem 'valory-*.jpg') -Destination $PastaFundos -Force
+            $alvo = Join-Path $PastaFundos "valory-$n.jpg"
+            if ("$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -eq $alvo) { return $r }
+            if (Set-PlanoDeFundo $alvo) { $r.Estado = 'ok' } else { $r.Estado = 'falhou'; $r.Detalhe = 'o Windows recusou a imagem' }
+        }
+        'onedrive' {
+            if (Test-OneDriveDesligado) { return $r }
+            if (Test-OneDriveEmUso) {
+                $r.Estado = 'pulado'; $r.Detalhe = 'há arquivos no OneDrive'
+                $r.Pendente = 'OneDrive: NÃO desliguei, porque há arquivos nele (ou a Área de Trabalho/Documentos ficam dentro dele). Tire os arquivos de lá antes'
+                return $r
+            }
+            Set-OneDriveDesligado
+            if (Test-OneDriveDesligado) { $r.Estado = 'ok' } else { $r.Estado = 'falhou'; $r.Detalhe = 'não consegui gravar a regra (precisa de administrador)' }
+        }
+        'dbquieto' {
+            # Desliga (sem apagar) as tarefas do Driver Booster que abrem avisos e propaganda. A atualizacao de segunda repete isto,
+            # porque uma versao nova do Driver Booster liga tudo de novo.
+            $t = @(Get-TarefasDriverBooster)
+            if (-not $t) { $r.Estado = 'pulado'; $r.Detalhe = 'o Driver Booster não está instalado ou ainda não criou os avisos (a atualização de segunda-feira desliga)'; return $r }
+            if (-not ($t | Where-Object { $_.Enabled })) { return $r }
+            foreach ($x in $t) { try { $x.Enabled = $false } catch { } }
+            if (@(Get-TarefasDriverBooster) | Where-Object { $_.Enabled }) { $r.Estado = 'falhou'; $r.Detalhe = 'não consegui desligar os avisos (precisa de administrador)' } else { $r.Estado = 'ok' }
+        }
+        'atalho' {
+            # Atalho na Area de Trabalho de TODOS os usuarios; abre o instalador sempre na versao mais nova.
+            if (Test-JaInstalado $it) { return $r }
+            $pasta = Join-Path $env:ProgramData 'Valory'
+            New-Item -ItemType Directory -Force $pasta | Out-Null
+            Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
+            try { New-AtalhoInstalador; $r.Estado = 'ok' } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
+        }
     }
     $r
 }
@@ -525,6 +690,8 @@ if ($Expressa) { Write-Host 'INSTALACAO EXPRESSA (sem Sped Contabil, Tesseract, 
 if (-not $Teste) { Write-Host 'Deixe o token A3 DESCONECTADO ate o fim da instalacao.' -ForegroundColor Yellow }
 
 $ok = @(); $tinha = @(); $falhou = @(); $pendente = @(); $pedeReinicio = $false; $n = 0
+$relogio = [Diagnostics.Stopwatch]::StartNew(); $tempos = @()
+if (-not $Teste) { Write-Registro "---- instalacao sem tela ($(if ($Expressa) { 'Expressa' } else { 'Completa' }), $($lista.Count) itens, versao $VersaoKit)" }
 foreach ($it in $lista) {
     $n++
     Write-Host "`n[$n/$($lista.Count)] $($it.Nome)" -ForegroundColor Cyan
@@ -534,7 +701,11 @@ foreach ($it in $lista) {
         continue
     }
     if ($it.Interativo) { Write-Host 'Siga a janela do instalador (aceite e clique em Instalar).' -ForegroundColor Yellow }
+    $cron = [Diagnostics.Stopwatch]::StartNew()
     $r = Invoke-Item $it
+    $seg = [int]$cron.Elapsed.TotalSeconds
+    Write-Registro "item: $($it.Nome) -> $($r.Estado) em $seg s $($r.Detalhe)"
+    if ($r.Estado -eq 'ok') { $tempos += @{ Nome = $it.Nome; Seg = $seg } }
     switch ($r.Estado) {
         'ok'     { $ok += $it.Nome; Write-Host 'instalado' -ForegroundColor Green }
         'tinha'  { $tinha += $it.Nome; Write-Host 'ja instalado' }
@@ -562,4 +733,7 @@ Write-Host "`nFalta fazer a mao:" -ForegroundColor Yellow
 $pendente + $PendenciasFixas | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
 if ($pedeReinicio) { Write-Host "`nREINICIE o computador e so depois conecte o token." -ForegroundColor Yellow }
 $modoNome = if ($Expressa) { 'Expressa' } else { 'Completa' }
-[void](Send-Relatorio "Instalação $modoNome (sem tela)" "Instalados agora: $($ok.Count) · Já tinha: $($tinha.Count) · Falharam: $($falhou.Count)" $falhou ($pendente + $PendenciasFixas) $VersaoKit)
+$extra = @{ tempoTotalMin = [math]::Round($relogio.Elapsed.TotalMinutes, 1); maisDemorados = (@($tempos | Sort-Object { $_.Seg } -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Nome) $(Format-Tempo $_.Seg)" }) -join ' | ') }
+Write-Host "Tempo total: $(Format-Tempo $relogio.Elapsed.TotalSeconds)"
+Write-Registro "fim: $($ok.Count) instalados, $($tinha.Count) ja tinha, $($falhou.Count) falharam, em $(Format-Tempo $relogio.Elapsed.TotalSeconds)"
+[void](Send-Relatorio "Instalação $modoNome (sem tela)" "Instalados agora: $($ok.Count) · Já tinha: $($tinha.Count) · Falharam: $($falhou.Count)" $falhou ($pendente + $PendenciasFixas) $VersaoKit $extra)

@@ -42,16 +42,19 @@ COMO USAR
    (ela precisa ser administradora), de dois cliques em INSTALAR.bat e aceite
    o pedido de administrador. Se usar outra conta, WhatsApp e Outlook vao
    para a conta errada.
-3. Abre a tela do instalador. Clique numa opcao (Completa e Expressa ja
-   comecam a instalar no clique; Personalizada abre a lista para marcar):
-   - Expressa (ja vem marcada): o PADRAO DA EMPRESA.
-   - Completa: o padrao + os extras (Sped Contabil, Tesseract OCR, Python,
-     TreeSize Free e o programa do token A3).
-   - Personalizada: voce marca o que instalar (Firefox e Brave so aparecem aqui).
-4. Espere terminar. Pode passar de 1 hora (o Office e o maior).
-   O Nitro e o DWG TrueView sao os ultimos e abrem a janela deles: aceite e
-   clique em Instalar.
-   No fim aparece o resumo: instalados, ja tinha, falharam e o que falta fazer a mao.
+3. Abre a tela "Programas": uma lista so, ja marcada no PADRAO DA EMPRESA.
+   - Digite "Quem usa este computador?" (vai para o inventario).
+   - Botoes de cima: "Expressa - padrao da empresa" e "Completa" (o padrao + os
+     extras: Sped Contabil, Tesseract OCR, Python, TreeSize Free e o token A3)
+     MARCAM a lista; "Limpar tudo" desmarca. Da para marcar/desmarcar a mao
+     (Firefox e Brave sao opcionais).
+   - O que ja esta no computador aparece com um "v" verde e nao e mexido.
+   - Clique em "Instalar N itens". So o que esta marcado e instalado.
+4. Espere terminar. Pode passar de 1 hora (o Office e o maior). A tela mostra o
+   tempo de cada programa. A McAfee, o Nitro e o DWG TrueView sao os ultimos e
+   abrem a janela deles: aceite e clique em Instalar.
+   No fim aparece o resumo: instalados, ja tinha, falharam, nao instalados, o
+   que falta fazer a mao e o tempo total.
 5. Clique em "Reiniciar agora" (aparece quando precisa).
 6. So depois de reiniciar, ligue o token A3 na USB.
 
@@ -60,6 +63,31 @@ Sem tela: "INSTALACAO EXPRESSA.bat" faz a expressa direto, numa janela preta.
 SE ALGUM PROGRAMA FALHAR
 Abra o instalador de novo. O que ja foi instalado e pulado.
 Se a tela nem abrir, aparece o arquivo ERRO-instalador-valory.txt na Area de Trabalho: mande ele.
+
+REGISTRO E TEMPOS (para medir e para achar onde algo parou)
+- Tudo o que o instalador faz fica em C:\ProgramData\Valory\instalador.log, com a
+  hora: o comando de abrir, em quanto tempo a janela apareceu, cada programa e
+  quanto demorou, erros. Botao "Ver registro" na tela de instalacao.
+- Se o comando "nao abrir", mande esse arquivo: ele mostra onde parou.
+- O tempo total e os 3 programas mais demorados vao para a planilha (aba
+  Relatorios, colunas "Tempo total (min)" e "Mais demorados").
+
+AJUSTES DO WINDOWS (grupo da lista, dentro do padrao da empresa)
+- Plano de fundo Valory: aplica a imagem 1; clique em "imagem 1 - trocar" na
+  linha para escolher outra das 4. Vale para o usuario que roda o instalador.
+  As 4 ficam em C:\ProgramData\Valory\planos-de-fundo (para trocar depois: botao
+  direito na imagem > Definir como plano de fundo). Originais em fundos\.
+- OneDrive desligado: nao abre sozinho, nao sincroniza e some da lateral do
+  Explorer. NAO desinstala. Se houver arquivos na pasta do OneDrive (ou a Area
+  de Trabalho/Documentos estiverem dentro dele), o instalador NAO desliga e
+  avisa: arquivo que so existe na nuvem ficaria inacessivel. Para religar:
+  apagar o valor DisableFileSyncNGSC em
+  HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive e abrir o OneDrive.
+- Driver Booster sem notificacoes: desliga (sem apagar) as tarefas dele que
+  abrem avisos e propaganda. A atualizacao de segunda repete, porque uma versao
+  nova do Driver Booster liga tudo de novo.
+- Atalho "Instalador Valory": na Area de Trabalho de todos os usuarios; abre o
+  instalador sempre na versao mais nova (pede administrador).
 
 FALTA FAZER A MAO
 - CertiPlugin (ainda nao sabemos de onde ele vem).
@@ -74,7 +102,10 @@ ARQUIVOS
 - INSTALAR.bat ............ abre a tela (instalador.ps1).
 - instalar.ps1 ............ a LISTA DE PROGRAMAS e como cada um e instalado.
 - atualizar.ps1 ........... atualizacao semanal (copiado para cada PC).
+- instalador.ps1 .......... a tela.
+- relatorio.ps1 ........... registro de tempos, inventario e envio para a planilha.
 - icones\ ................. icones dos programas na tela.
+- fundos\ ................. os 4 planos de fundo da Valory (valory-1.jpg = padrao).
 - extras\OfficeSetup.exe .. Office (instalador do office.com, conta da empresa).
 - extras\FSResizerSetup44.exe .. FastStone Photo Resizer.
 - extras\DWG trueView.exe . DWG TrueView (Autodesk).
@@ -141,8 +172,9 @@ INVENTARIO DOS COMPUTADORES
 - Na primeira tela do app: "Quem usa este computador?" (ex.: Claudio). Fica
   gravado no PC (C:\ProgramData\Valory\responsavel.txt) e vai em todo relatorio.
   O Preparar Windows grava o usuario que voce digitou nele.
-- Cartao "So inventario": manda os dados na hora, sem instalar nada. Para os PCs
-  ja em uso: rode o comando, digite o nome e clique.
+- Tela "Este computador" (menu da esquerda): mostra os dados e tem o botao
+  "Enviar inventario agora", que manda na hora sem instalar nada. Para os PCs
+  ja em uso: rode o comando, digite o nome, abra "Este computador" e clique.
 - Planilha "Computadores Valory", aba "Inventario": UMA linha por computador
   (pelo numero de serie; na Dell, o Service Tag da etiqueta), com responsavel,
   nome do PC, marca/modelo, serie, processador, memoria, armazenamento, disco
@@ -185,5 +217,8 @@ Edite a lista no comeco do instalar.ps1. Ele tem acentos: no Bloco de Notas use
 "Salvar como" > Codificacao "UTF-8 com BOM", senao os acentos quebram.
 Conferir sem instalar nada (no PowerShell, dentro desta pasta):
   powershell -ExecutionPolicy Bypass -File instalar.ps1 -Teste
-Ver as telas sem instalar nada (gera imagens tela-1..4.png):
+Ver as telas sem instalar nada (a janela abre, clica sozinha, gera tela-1..5.png
+e ensaio.txt com os tempos de abertura, e fecha):
   powershell -STA -ExecutionPolicy Bypass -File instalador.ps1 -Captura C:\pasta
+Regra da tela (instalador.ps1): nada demorado roda dentro dela; tudo vai para o
+segundo plano. Item novo = uma linha na lista + um trecho no Invoke-Item.

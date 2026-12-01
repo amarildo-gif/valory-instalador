@@ -10,8 +10,16 @@ foreach ($id in 'NitroSoftware.NitroPro', 'Thales.SafeNetAuthenticationClient') 
 }
 
 $log = "$PSScriptRoot\ultima-atualizacao.log"
+$cron = [Diagnostics.Stopwatch]::StartNew()
 winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *> $log
 $codigo = $LASTEXITCODE
+
+# Uma versao nova do Driver Booster liga de novo os avisos e a propaganda: desliga outra vez (sem apagar nada).
+# A tarefa "SkipUAC" fica: e so o atalho que abre o programa sem pedir administrador.
+try {
+    $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+    $svc.GetFolder('\').GetTasks(1) | Where-Object { $_.Name -match '^Driver Booster (Scheduler|Update)$|^IObit ' -and $_.Enabled } | ForEach-Object { $_.Enabled = $false }
+} catch { }
 
 # Se o RustDesk se atualizar sozinho, ele recria o icone dele na Area de Trabalho: fica so o "Suporte Valory".
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'RustDesk.lnk') -Force -ErrorAction SilentlyContinue
@@ -23,5 +31,6 @@ if (Test-Path -LiteralPath $rel) {
     $linhas = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
     $falhas = @($linhas | Where-Object { $_ -match 'falh|fail|erro|error' } | Select-Object -First 5 | ForEach-Object { $_.Trim() })
     $atualizados = @($linhas | Where-Object { $_ -match 'xito|Successfully installed' }).Count
-    [void](Send-Relatorio 'Atualização semanal' "Atualizados: $atualizados (código $codigo)" $falhas $null '')
+    Write-Registro "atualizacao semanal: $atualizados atualizados (codigo $codigo) em $(Format-Tempo $cron.Elapsed.TotalSeconds)"
+    [void](Send-Relatorio 'Atualização semanal' "Atualizados: $atualizados (código $codigo)" $falhas $null '' @{ tempoTotalMin = [math]::Round($cron.Elapsed.TotalMinutes, 1) })
 }
