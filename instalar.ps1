@@ -38,6 +38,8 @@ $Catalogo = @(
     @{ Nome = 'PDF Creator';                       Grupo = 'Trabalho';                 Icone = 'pdfcreator';    Tipo = 'winget'; Id = 'Avanquestpdfforge.PDFCreator-Free'; Reserva = '6.3.0' }
     @{ Nome = 'Tesseract OCR';                     Grupo = 'Trabalho';                 Icone = '';              Tipo = 'winget'; Id = 'UB-Mannheim.TesseractOCR'; Expressa = $false }
     @{ Nome = 'Python';                            Grupo = 'Trabalho';                 Icone = 'python';        Tipo = 'winget'; Id = 'Python.PythonInstallManager'; Expressa = $false }
+    # TS-Sisreg: instala em modo demonstracao; o usuario ativa depois (botao "Licenca" + login da Tecsys)
+    @{ Nome = 'TS-Sisreg (Tecsys)';                Grupo = 'Trabalho';                 Icone = 'tecsys';        Tipo = 'msizip'; Arquivo = 'TS-Setup.zip'; Fabricante = 'Tecsys Engenharia LTDA'; Detecta = '*TS-Sisreg*'; Pendente = 'TS-Sisreg: abra, clique em "Licença" e entre com o login da Tecsys para ativar' }
     @{ Nome = '7-Zip';                             Grupo = 'Utilitários';              Icone = '7zip';          Tipo = 'winget'; Id = '7zip.7zip' }
     @{ Nome = 'Lightshot';                         Grupo = 'Utilitários';              Icone = 'lightshot';     Tipo = 'winget'; Id = 'Skillbrains.Lightshot' }
     @{ Nome = 'Image Resizer';                     Grupo = 'Utilitários';              Icone = '';              Tipo = 'winget'; Id = 'BriceLambson.ImageResizerforWindows' }
@@ -82,6 +84,9 @@ $Grandes = @{
     'extras\FSResizerSetup44.exe' = @{ Nome = 'FSResizerSetup44.exe';        Sha256 = '3D82794FF316CE7BFFB8B0C4ED6FA18BBE46840040473AEFFED68D0E4D44198A' }
     'extras\DWG trueView.exe'     = @{ Nome = 'DWG-TrueView.exe';            Sha256 = '7F3EE5470C41A0713A45A8AD12BE79239838B943F5E5742B222D1D560D721FCA' }
     $ZipToken                     = @{ Nome = 'SafeNet-10.9.4482.0-x64.zip'; Sha256 = '570FDC4058CC85AB2C4579B4563E97E60E9FCFFD271DE57E52927D08A203A460' }
+    # TS-Sisreg vem do site da Tecsys. O link nao tem versao (eles trocam o arquivo no mesmo endereco), entao
+    # nao da para fixar a impressao digital: o instalador confere que o MSI e da Tecsys antes de rodar.
+    'extras\TS-Setup.zip' = @{ Url = 'https://www.tecsys.eng.br/downloads/TS-Setup.zip' }
     # RustDesk vem direto do GitHub oficial deles (Url), nao do nosso release
     'extras\rustdesk-1.5.3-x86_64.exe' = @{ Url = 'https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.exe'; Sha256 = '523BA0EFBF62A21739961B62C7DAAFFB44D3DA86139C546B364FD4E1333ED249' }
 }
@@ -92,14 +97,42 @@ function Get-ArquivoKit($rel) {
     $g = $Grandes[$rel]; if (-not $g) { return $null }
     New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
     $tmp = "$f.baixando"
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $url = if ($g.Url) { $g.Url } else { "$Downloads/$($g.Nome)" }
-        (New-Object Net.WebClient).DownloadFile($url, $tmp)
-    } catch { return $null }
-    if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $g.Sha256) { return $null }   # arquivo trocado: nao usa
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $url = if ($g.Url) { $g.Url } else { "$Downloads/$($g.Nome)" }
+    $baixou = $false
+    foreach ($tentativa in 1..3) {   # falha passageira de rede acontece (vista em 01/12 no site da Tecsys)
+        try { (New-Object Net.WebClient).DownloadFile($url, $tmp); $baixou = $true; break } catch { Start-Sleep -Seconds 5 }
+    }
+    if (-not $baixou) { return $null }
+    # arquivo trocado: nao usa. Sem Sha256 = link do fabricante sem versao no nome (confere de outro jeito, ex.: fabricante do MSI)
+    if ($g.Sha256 -and (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $g.Sha256) { return $null }
     Move-Item -LiteralPath $tmp -Destination $f -Force
     $f
+}
+
+# Tira do .zip o primeiro .msi que casa com o filtro (para a pasta TEMP). $null se nao achar.
+function Expand-MsiDoZip($zip, $filtro) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $e = $z.Entries | Where-Object FullName -like $filtro | Select-Object -First 1
+        if (-not $e) { return $null }
+        $msi = Join-Path $env:TEMP $e.Name
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $msi, $true)
+        $msi
+    } finally { $z.Dispose() }
+}
+# Uma propriedade do MSI (ex.: Manufacturer), lida sem instalar nada
+function Get-MsiPropriedade($msi, $nome) {
+    $wi = New-Object -ComObject WindowsInstaller.Installer
+    $db = $wi.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $wi, @([string]$msi, 0))   # [string]: o COM recusa o texto "embrulhado" do PowerShell
+    $v = $db.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $db, @("SELECT Value FROM Property WHERE Property='$nome'"))
+    [void]$v.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $v, $null)
+    $l = $v.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $v, $null)
+    $valor = if ($l) { $l.GetType().InvokeMember('StringData', 'GetProperty', $null, $l, 1) }
+    [void]$v.GetType().InvokeMember('Close', 'InvokeMethod', $null, $v, $null)
+    foreach ($o in $l, $v, $db, $wi) { if ($o) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } }   # solta o arquivo para o msiexec
+    "$valor".Trim()
 }
 
 function Initialize-Winget {
@@ -144,6 +177,7 @@ function Test-JaInstalado($it, $ids) {
     switch ($it.Tipo) {
         { $_ -in 'winget', 'loja' } { if (-not $ids) { return $false }; foreach ($id in @($it.Id)) { if (-not $ids.Contains($id)) { return $false } }; return $true }
         'extra'       { if ($it.AppPath) { return (Test-AppPath $it.AppPath) }; return (Test-Registro $it.Detecta) }
+        'msizip'      { return (Test-Registro $it.Detecta) }
         'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue) }
@@ -167,7 +201,7 @@ function Test-Item($it) {
                 }
             }
         }
-        'extra' {
+        { $_ -in 'extra', 'msizip' } {
             $rel = "extras\$($it.Arquivo)"
             if (-not (Test-Path -LiteralPath (Join-Path $Kit $rel)) -and -not $Grandes[$rel]) { return "falta $rel" }
         }
@@ -250,15 +284,26 @@ function Invoke-Item($it) {
             $zip = (Get-ChildItem "$Kit\token\*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
             if (-not $zip) { $zip = Get-ArquivoKit $ZipToken }
             if (-not $zip) { $r.Estado = 'falhou'; $r.Detalhe = 'falta o .zip na pasta token (ou o download falhou)'; return $r }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $z = [IO.Compression.ZipFile]::OpenRead($zip)
-            $e = $z.Entries | Where-Object FullName -like '*/Msi/x64/*.msi' | Select-Object -First 1
-            $msi = Join-Path $env:TEMP $e.Name
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $msi, $true); $z.Dispose()
+            $msi = Expand-MsiDoZip $zip '*/Msi/x64/*.msi'
+            if (-not $msi) { $r.Estado = 'falhou'; $r.Detalhe = 'MSI x64 nao encontrado no .zip'; return $r }
             $log = Join-Path ([Environment]::GetFolderPath('Desktop')) 'instalacao-token.log'
             $c = Invoke-Processo 'msiexec.exe' "/i `"$msi`" /qn /norestart /l*v `"$log`""
             if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $true }
             else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c; mande o instalacao-token.log da Area de Trabalho" }
+        }
+        'msizip' {
+            # .zip com um .msi dentro (ex.: TS-Sisreg, do site da Tecsys): instala sem cliques, so se o MSI for do fabricante certo
+            if (Test-JaInstalado $it) { return $r }
+            $zip = Get-ArquivoKit "extras\$($it.Arquivo)"
+            if (-not $zip) { $r.Estado = 'falhou'; $r.Detalhe = "nao consegui baixar extras\$($it.Arquivo)"; return $r }
+            $msi = Expand-MsiDoZip $zip '*.msi'
+            if (-not $msi) { $r.Estado = 'falhou'; $r.Detalhe = 'nao achei o .msi dentro do .zip'; return $r }
+            $fab = Get-MsiPropriedade $msi 'Manufacturer'
+            if ($fab -ne $it.Fabricante) { $r.Estado = 'falhou'; $r.Detalhe = "o instalador nao e da $($it.Fabricante) (veio: $fab)"; return $r }
+            $log = Join-Path $env:TEMP "instalacao-$($it.Icone).log"
+            $c = Invoke-Processo 'msiexec.exe' "/i `"$msi`" /qn /norestart /l*v `"$log`""
+            if (0, 3010, 1641 -contains $c) { $r.Estado = 'ok'; $r.Reiniciar = $c -ne 0; $r.Pendente = $it.Pendente }
+            else { $r.Estado = 'falhou'; $r.Detalhe = "codigo $c (log: $log)" }
         }
         'complemento' {
             # Copia da pasta utilitario do dashboard (la o arquivo pede login).

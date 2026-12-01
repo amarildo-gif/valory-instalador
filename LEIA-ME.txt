@@ -85,6 +85,10 @@ ARQUIVOS
   no Explorer e mostra o V da Valory ao lado do relogio). Copia do dashboard de
   16/09/2026; se o complemento mudar, troque pelo novo
   (pasta utilitario do projeto do dashboard).
+- extras\TS-Setup.zip ..... TS-Sisreg (Tecsys). Pela internet vem do site da Tecsys
+  (www.tecsys.eng.br/downloads/TS-Setup.zip); o instalador so roda se o MSI for
+  da "Tecsys Engenharia LTDA". Instala em modo demonstracao: cada usuario ativa
+  depois em "Licenca" com o login da Tecsys (a licenca cobre 2 computadores).
 - iniciar.ps1 ............. o comando de uma linha (pela internet).
 - preparar.ps1 / PREPARAR.cmd .. Preparar Windows (pula a configuracao inicial).
 - extras\limpeza.bat ...... limpeza do computador (do "Limpeza Amarildo.bat").
