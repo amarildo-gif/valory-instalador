@@ -85,6 +85,10 @@ ARQUIVOS
   no Explorer e mostra o V da Valory ao lado do relogio). Copia do dashboard de
   16/09/2026; se o complemento mudar, troque pelo novo
   (pasta utilitario do projeto do dashboard).
+- extras\McAfee_Installer_...exe .. McAfee (assinatura da Valory, sem limite de
+  computadores). O CODIGO DA ASSINATURA ESTA NO NOME DO ARQUIVO: nao renomeie e
+  nunca coloque no GitHub (fica so no pen drive/Drive). Abre a janela da McAfee
+  para clicar. Pela internet aparece em "falta fazer a mao".
 - extras\TS-Setup.zip ..... TS-Sisreg (Tecsys). Pela internet vem do site da Tecsys
   (www.tecsys.eng.br/downloads/TS-Setup.zip); o instalador so roda se o MSI for
   da "Tecsys Engenharia LTDA". Instala em modo demonstracao: cada usuario ativa

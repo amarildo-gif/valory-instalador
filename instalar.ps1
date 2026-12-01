@@ -52,6 +52,9 @@ $Catalogo = @(
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
     @{ Nome = 'Suporte remoto (RustDesk)';         Grupo = 'Valory';                   Icone = 'rustdesk';      Tipo = 'suporte'; Arquivo = 'rustdesk-1.5.3-x86_64.exe' }
+    # McAfee: o instalador baixado da conta da Valory traz o codigo da assinatura NO NOME do arquivo (nao renomear).
+    # Por isso fica so no pen drive/Drive (extras\McAfee_Installer...exe) e o nome nunca aparece aqui (repositorio publico).
+    @{ Nome = 'McAfee (antivírus)';                Grupo = 'Utilitários';              Icone = 'mcafee';        Tipo = 'extra'; ArquivoPadrao = 'McAfee_Installer*.exe'; Detecta = 'McAfee*'; Interativo = $true }
     # Nitro 7: licenca da empresa; serial digitado a mao na 1a vez que abrir e NUNCA entra no kit nem no GitHub.
     # O instalador (programa pago) fica no pen drive/Drive (extras\). Pela internet so funciona se ele for
     # subido no release "instaladores" e ganhar uma linha em $Grandes.
@@ -172,6 +175,13 @@ function Get-IdsWinget {
     , $set
 }
 
+# Nome do arquivo do item em extras\. ArquivoPadrao = nome com parte que muda (McAfee: o nome traz o codigo
+# da conta e NAO pode ficar escrito aqui, no repositorio publico). $null = nao tem o arquivo.
+function Get-NomeArquivo($it) {
+    if (-not $it.ArquivoPadrao) { return $it.Arquivo }
+    (Get-ChildItem -LiteralPath (Join-Path $Kit 'extras') -Filter $it.ArquivoPadrao -ErrorAction SilentlyContinue | Select-Object -First 1).Name
+}
+
 # Ja esta instalado? (rapido; para winget/Loja precisa da lista do Get-IdsWinget)
 function Test-JaInstalado($it, $ids) {
     switch ($it.Tipo) {
@@ -202,7 +212,9 @@ function Test-Item($it) {
             }
         }
         { $_ -in 'extra', 'msizip' } {
-            $rel = "extras\$($it.Arquivo)"
+            $nome = Get-NomeArquivo $it
+            if (-not $nome) { return "falta extras\$($it.ArquivoPadrao) (so no pen drive/Drive)" }
+            $rel = "extras\$nome"
             if (-not (Test-Path -LiteralPath (Join-Path $Kit $rel)) -and -not $Grandes[$rel]) { return "falta $rel" }
         }
         'token' {
@@ -262,13 +274,14 @@ function Invoke-Item($it) {
         }
         'extra' {
             if (Test-JaInstalado $it) { return $r }
-            $f = Get-ArquivoKit "extras\$($it.Arquivo)"
-            if (-not $f -and -not $Grandes["extras\$($it.Arquivo)"]) {   # so existe no pen drive/Drive (hoje: Nitro)
+            $nome = Get-NomeArquivo $it
+            $f = if ($nome) { Get-ArquivoKit "extras\$nome" }
+            if (-not $f -and (-not $nome -or -not $Grandes["extras\$nome"])) {   # so existe no pen drive/Drive (hoje: Nitro e McAfee)
                 $r.Estado = 'pulado'; $r.Detalhe = 'só pelo pen drive'
                 $r.Pendente = "$($it.Nome): instale pelo pen drive ou pela pasta Instaladores do Drive"
                 return $r
             }
-            if (-not $f) { $r.Estado = 'falhou'; $r.Detalhe = "falta o arquivo extras\$($it.Arquivo) (ou o download falhou)"; return $r }
+            if (-not $f) { $r.Estado = 'falhou'; $r.Detalhe = "falta o arquivo extras\$nome (ou o download falhou)"; return $r }
             $c = Invoke-Processo $f $it.Argumentos
             if ($it.AppPath) {
                 # Office: o instalador pode sair antes de registrar o Word/Outlook; espera ate 15 min
