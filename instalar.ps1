@@ -318,10 +318,10 @@ function Invoke-Item($it) {
             $antigas = @(Get-McAfeeInstalada)
             if ($antigas -and (Test-Path -LiteralPath $MarcaMcAfee)) { return $r }   # ja e a da assinatura
             if ($antigas) {
-                # So no computador novo (instalacao automatica do Preparar Windows) tira a McAfee de fabrica.
-                # Rodando a mao, a McAfee que ja esta la pode ser a certa (instalada antes deste instalador): nao mexe.
-                if (-not $env:VALORY_MODO) {
-                    $r.Pendente = 'McAfee: se a deste computador não for a da assinatura paga, desinstale em Configurações > Aplicativos, reinicie e rode o instalador de novo'
+                # So tira a McAfee que ja esta la no computador novo (instalacao automatica do Preparar Windows) ou
+                # pelo "INSTALAR MCAFEE.bat" (troca pedida de proposito). Rodando a mao, ela pode ser a certa: nao mexe.
+                if (-not $env:VALORY_MODO -and $env:VALORY_TROCAR_MCAFEE -ne '1') {
+                    $r.Pendente = 'McAfee: se a deste computador não for a da assinatura paga, use o "INSTALAR MCAFEE.bat" do kit (ele troca)'
                     return $r
                 }
                 foreach ($a in $antigas) {   # abre o desinstalador da propria McAfee (pede cliques)

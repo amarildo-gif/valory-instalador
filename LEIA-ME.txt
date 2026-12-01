@@ -95,6 +95,9 @@ ARQUIVOS
   de novo para por a da assinatura. Rodando a mao num PC ja em uso, ele NAO
   desinstala a McAfee que estiver la (so avisa). A McAfee posta pelo instalador
   fica marcada em C:\ProgramData\Valory\mcafee-assinatura.txt.
+- INSTALAR MCAFEE.bat ..... so a McAfee, em qualquer PC (inclusive ja em uso):
+  instala a da assinatura; se houver outra McAfee (de fabrica, vencida, na conta
+  errada), abre o desinstalador dela -> reinicie -> abra o .bat de novo.
 - extras\TS-Setup.zip ..... TS-Sisreg (Tecsys). Pela internet vem do site da Tecsys
   (www.tecsys.eng.br/downloads/TS-Setup.zip); o instalador so roda se o MSI for
   da "Tecsys Engenharia LTDA". Instala em modo demonstracao: cada usuario ativa
