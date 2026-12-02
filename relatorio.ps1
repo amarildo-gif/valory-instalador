@@ -58,6 +58,8 @@ function Get-Hardware {
         armazenamento = Get-Seguro { @(Get-Discos | ForEach-Object { "$($_.MediaType) $([math]::Round($_.Size / 1GB)) GB ($($_.FriendlyName))" }) -join ' | ' }
         discoLivreGB  = Get-Seguro { [math]::Round((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").FreeSpace / 1GB, 1) }
         windows       = Get-Seguro { $os = Get-CimInstance Win32_OperatingSystem; "$($os.Caption) $($os.Version)" }
+        # ID do RustDesk (Suporte Valory): para achar o PC na hora de conectar sem ninguem
+        suporteId     = Get-Seguro { $r = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'; if (Test-Path -LiteralPath $r) { $i = "$(& $r --get-id | Out-String)".Trim(); if ($i -match '^\d{6,12}$') { $i } else { '' } } else { '' } }
     }
 }
 

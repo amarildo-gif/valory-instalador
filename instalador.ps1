@@ -304,6 +304,23 @@ $xamlTexto = @'
           </Border>
           <Border Style="{StaticResource Cartao}" Padding="18,12" Margin="0,0,0,12">
             <StackPanel>
+              <TextBlock Text="Suporte sem ninguém no computador (RustDesk)" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
+              <TextBlock Name="SupSituacao" FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+              <DockPanel Margin="0,10,0,0">
+                <Button Name="BtSuporte" DockPanel.Dock="Right" Style="{StaticResource BtPri}" Content="Gravar senha fixa" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Senha fixa" Foreground="#5F6470" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <PasswordBox Name="SupSenha" Width="150" Padding="8,5" VerticalContentAlignment="Center"/>
+                  <TextBlock Text="Repita" Foreground="#5F6470" VerticalAlignment="Center" Margin="16,0,8,0"/>
+                  <PasswordBox Name="SupRepete" Width="150" Padding="8,5" VerticalContentAlignment="Center"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Text="A mesma senha em todos os PCs da Valory: só você sabe. Ela vai direto para o RustDesk (que guarda cifrada); não fica em arquivo nem na planilha. Na tomada o PC deixa de dormir." Foreground="#5F6470" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+              <TextBlock Name="SupAviso" FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Cartao}" Padding="18,12" Margin="0,0,0,12">
+            <StackPanel>
               <TextBlock Text="Contas deste computador" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6"/>
               <StackPanel Name="ContasLinhas"/>
             </StackPanel>
@@ -769,6 +786,7 @@ function Update-TelaPc {
         'Quem usa' = $(if ($quem) { $quem } else { '(digite na tela Programas)' }); 'Nome do computador' = $env:COMPUTERNAME; 'Marca e modelo' = $h.modelo
         'Número de série' = $h.numeroSerie; 'Processador' = $h.processador; 'Memória' = "$($h.memoriaGB) GB"; 'Armazenamento' = $h.armazenamento
         'Espaço livre (C:)' = "$($h.discoLivreGB) GB"; 'Windows' = $h.windows; 'Usuário do Windows' = $env:USERNAME
+        'ID do suporte (RustDesk)' = $(if ($h.suporteId) { $h.suporteId } else { '(RustDesk não instalado)' })
     }
     foreach ($chave in $dados.Keys) {
         $grade = New-Object Windows.Controls.Grid -Property @{ Margin = (New-Margem 0 5 0 5) }
@@ -810,7 +828,7 @@ function New-BtConfirma($texto, $acao, $usuario) {
     $b.Tag = @{ Texto = $texto; Acao = $acao; Usuario = $usuario; Armado = $false }
     $b.Add_Click({
         param($s)
-        if (-not $s.Tag.Armado) { $s.Tag.Armado = $true; $s.Content = 'Clique de novo para confirmar'; return }
+        if (-not $s.Tag.Armado) { $s.Tag.Armado = $true; $s.Content = "Confirmar: $($s.Tag.Texto.ToLower())?"; return }
         [void](Invoke-Acao $s.Tag.Acao $s.Tag.Usuario $null)
     })
     $b.Add_MouseLeave({ param($s) if ($s.Tag.Armado) { $s.Tag.Armado = $false; $s.Content = $s.Tag.Texto } })
@@ -860,6 +878,22 @@ function Update-TelaUsuarios {
     }
 }
 $ui.BtAdminValory.Add_Click({ [void](Invoke-Acao 'admin-valory' $null $null) })
+function Update-Suporte {
+    $id = Get-SuporteId; $fixa = Test-SenhaFixaSuporte
+    $ui.SupSituacao.Text = if (-not $id) { 'RustDesk não instalado: instale o "Suporte remoto (RustDesk)" na tela Programas.' }
+        elseif ($fixa) { "ID deste computador: $id  $([char]0x00B7)  senha fixa JÁ gravada (dá para conectar sem ninguém aqui). Gravar de novo troca a senha." }
+        elseif ($null -eq $fixa) { "ID deste computador: $id  $([char]0x00B7)  não consegui ver se já tem senha fixa (abra o app como administrador)." }
+        else { "ID deste computador: $id  $([char]0x00B7)  ainda SEM senha fixa: hoje só conecta com alguém aqui passando a senha da hora." }
+    $ui.SupSituacao.Foreground = Get-Cor $(if ($fixa) { '#1F7A33' } else { '#A15C00' })
+}
+$ui.BtSuporte.Add_Click({
+    if ($Captura) { $m = Test-SenhaSuporte $ui.SupSenha.Password $ui.SupRepete.Password; $r = if ($m) { @{ Ok = $false; Msg = $m } } else { @{ Ok = $true; Msg = '(ensaio: nada gravado) senha aceita' } } }
+    else { $r = Set-SuporteSemNinguem $ui.SupSenha.Password $ui.SupRepete.Password }
+    Write-Registro "suporte: senha fixa -> $(if ($r.Ok) { 'gravada' } else { 'recusada' }): $($r.Msg)"   # a senha nunca vai para o registro
+    if ($r.Ok) { $ui.SupSenha.Clear(); $ui.SupRepete.Clear(); Update-Suporte }
+    $ui.SupAviso.Foreground = Get-Cor $(if ($r.Ok) { '#1F7A33' } else { '#96280D' })
+    $ui.SupAviso.Text = "$(if ($r.Ok) { [char]0x2713 } else { [char]0x2715 })  $($r.Msg)"
+})
 $ui.BtCriarUsuario.Add_Click({
     $r = Invoke-Acao 'criar' $ui.NovoUsuario.Text.Trim() $ui.NovoNome.Text
     if ($r.Ok) { $ui.NovoUsuario.Text = ''; $ui.NovoNome.Text = '' }
@@ -879,7 +913,7 @@ function Show-Tela($qual) {   # 'programas' | 'instalando' | 'pc' | 'usuarios'
     $ui.TelaInstalando.Visibility = if ($qual -eq 'instalando') { 'Visible' } else { 'Collapsed' }
     $ui.TelaPc.Visibility = if ($qual -eq 'pc') { 'Visible' } else { 'Collapsed' }
     $ui.TelaUsuarios.Visibility = if ($qual -eq 'usuarios') { 'Visible' } else { 'Collapsed' }
-    if ($qual -eq 'usuarios') { Update-TelaUsuarios }
+    if ($qual -eq 'usuarios') { Update-TelaUsuarios; Update-Suporte }
     foreach ($par in @(@('NavProgramas', ($qual -in 'programas', 'instalando')), @('NavUsuarios', ($qual -eq 'usuarios')), @('NavPc', ($qual -eq 'pc')))) {
         $aceso = $par[1]
         $ui[$par[0]].Background = Get-Cor $(if ($aceso) { '#FFEEE8' } else { '#00FFFFFF' })
@@ -1054,6 +1088,11 @@ if ($Captura) {
             Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar certo: $($ui.UsuAviso.Text)"
             $bt = $ui.ContasLinhas.Children[1].Child.Children[4].Children[0]
             Invoke-Clique $bt; $script:log += "1o clique em '$($bt.Tag.Texto)': botao virou '$($bt.Content)'"
+            $script:log += "suporte: $($ui.SupSituacao.Text)"
+            foreach ($par in @(@('', ''), @('curta1', 'curta1'), @('semnumeroaqui', 'semnumeroaqui'), @('tem espaco 123', 'tem espaco 123'), @('Valory2026xy', 'Valory2026xY'), @('Valory2026xy', 'Valory2026xy'))) {
+                $ui.SupSenha.Password = $par[0]; $ui.SupRepete.Password = $par[1]; Invoke-Clique $ui.BtSuporte
+                $script:log += "senha fixa ""$($par[0])"" / ""$($par[1])"": $($ui.SupAviso.Text)"
+            }
             $ui.NovoNome.Text = 'Cláudio Souza'
             Save-Tela (Join-Path $Captura 'tela-6-usuarios.png')
         }

@@ -339,7 +339,7 @@ function Test-JaInstalado($it, $ids) {
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-Tarefa $NomeTarefa) }
         'limpeza'     { return [bool](Get-Tarefa $NomeLimpeza) }
-        'suporte'     { return [bool](Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.lnk')) }
+        'suporte'     { return [bool](Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Suporte Valory.lnk')) -and (Test-Path -LiteralPath (Join-Path $env:ProgramData 'Valory\suporte.ico')) }
         'fundo'       { return ("$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -like "$PastaFundos\*") }
         'onedrive'    { return [bool](Test-OneDriveDesligado) }
         'dbquieto'    { $t = @(Get-TarefasDriverBooster); return ($t.Count -gt 0 -and -not ($t | Where-Object { $_.Enabled })) }
@@ -405,7 +405,7 @@ function Test-Item($it) {
         'fundo'   { foreach ($n in 1..4) { if (-not (Test-Path -LiteralPath (Join-Path $Kit "fundos\valory-$n.jpg"))) { return "falta fundos\valory-$n.jpg" } } }
         'atalho'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
         'suporte' {
-            if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' }
+            if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\suporte.ico'))) { return 'falta icones\suporte.ico' }
             $rel = "extras\$($it.Arquivo)"
             if (-not (Test-Path -LiteralPath (Join-Path $Kit $rel)) -and -not $Grandes[$rel]) { return "falta $rel" }
         }
@@ -609,8 +609,8 @@ function Invoke-Item($it) {
             if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) { $r.Estado = 'falhou'; $r.Detalhe = 'o servico do RustDesk nao foi criado'; return $r }
             $pasta = Join-Path $env:ProgramData 'Valory'
             New-Item -ItemType Directory -Force $pasta | Out-Null
-            Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
-            New-AtalhoSuporte $exe (Join-Path $pasta 'valory.ico')
+            Copy-Item -LiteralPath (Join-Path $Kit 'icones\suporte.ico') -Destination $pasta -Force
+            New-AtalhoSuporte $exe (Join-Path $pasta 'suporte.ico')
             Remove-IconeRustDesk
             $r.Estado = 'ok'
         }
@@ -661,7 +661,10 @@ function Invoke-Item($it) {
 function Remove-IconeRustDesk($pastas = @([Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Desktop'))) {
     foreach ($d in $pastas) { Remove-Item -LiteralPath (Join-Path $d 'RustDesk.lnk') -Force -ErrorAction SilentlyContinue }
 }
-function New-AtalhoSuporte($exe, $ico, $pasta = [Environment]::GetFolderPath('Desktop')) {
+# Na Area de Trabalho PUBLICA: aparece para todos (o colaborador padrao tambem). O atalho antigo, que o instalador
+# punha so na Area de Trabalho de quem instalava, sai (senao o administrador ve dois).
+function New-AtalhoSuporte($exe, $ico, $pasta = [Environment]::GetFolderPath('CommonDesktopDirectory')) {
+    Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Suporte Valory.lnk') -Force -ErrorAction SilentlyContinue
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Suporte Valory.lnk'))
     $lnk.TargetPath = $exe
     $lnk.WorkingDirectory = Split-Path $exe
@@ -778,6 +781,41 @@ function Invoke-AcaoUsuario($acao, $usuario, $nome) {
             default { return (Resp $false "Ação desconhecida: $acao") }
         }
     } catch { return (Resp $false "Não consegui: $($_.Exception.Message)") }
+}
+
+# ============================== SUPORTE SEM NINGUEM NO PC (RustDesk) ==============================
+# Senha FIXA do RustDesk: quem ajuda conecta pelo ID + essa senha mesmo na tela de entrada do Windows (ninguem
+# logado) e entra com o so@. A senha e digitada na tela, vai direto para o RustDesk (que guarda cifrada) e nao fica
+# em arquivo nosso nem no GitHub. O ID vai para o inventario.
+$RustDeskExe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
+function Get-SuporteId { if (-not (Test-Path -LiteralPath $RustDeskExe)) { return '' }; $id = "$(& $RustDeskExe --get-id | Out-String)".Trim(); if ($id -match '^\d{6,12}$') { $id } else { '' } }
+# $true / $false; $null = nao deu para ler (precisa de administrador)
+function Test-SenhaFixaSuporte {
+    $cfg = 'C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config\RustDesk.toml'
+    try { $t = [IO.File]::ReadAllText($cfg) } catch { return $null }
+    $t -match "(?m)^password\s*=\s*'[^']+'"
+}
+# $null = senha aceitavel; senao, o motivo
+function Test-SenhaSuporte($senha, $repete) {
+    $s = "$senha"
+    if (-not $s) { return 'Digite a senha fixa.' }
+    if ($s.Length -lt 10) { return 'A senha fixa precisa de pelo menos 10 caracteres.' }
+    if ($s -notmatch '[A-Za-z]' -or $s -notmatch '\d') { return 'Use letras e números na senha fixa.' }
+    if ($s -match '[\s''"`]') { return 'A senha fixa não pode ter espaço nem aspas.' }
+    if ($s -cne "$repete") { return 'As duas senhas estão diferentes: digite de novo.' }
+    $null
+}
+function Invoke-RustDesk($argumentos) { "$(& $RustDeskExe @argumentos 2>&1 | Out-String)".Trim() }   # separado para o teste poder simular
+function Set-SuporteSemNinguem($senha, $repete) {
+    $motivo = Test-SenhaSuporte $senha $repete
+    if ($motivo) { return @{ Ok = $false; Msg = $motivo } }
+    if (-not (Test-Path -LiteralPath $RustDeskExe)) { return @{ Ok = $false; Msg = 'O RustDesk não está instalado: instale o "Suporte remoto (RustDesk)" na tela Programas antes.' } }
+    $saida = Invoke-RustDesk @('--password', "$senha")
+    if ($saida -notmatch 'Done') { return @{ Ok = $false; Msg = "O RustDesk não aceitou a senha ($saida). Ele precisa estar instalado como serviço; reinstale e tente de novo." } }
+    # sem isto o PC dorme e ninguem conecta (so na tomada; na bateria continua economizando)
+    powercfg.exe /change standby-timeout-ac 0 *> $null
+    powercfg.exe /change hibernate-timeout-ac 0 *> $null
+    @{ Ok = $true; Msg = "Senha fixa gravada. Para conectar sem ninguém: RustDesk > ID $(Get-SuporteId) > essa senha. Na tomada o computador não dorme mais." }
 }
 
 if ($Carregar) { return }   # a tela (instalador.ps1) so precisa da lista e das funcoes

@@ -161,6 +161,16 @@ SUPORTE REMOTO (RustDesk)
   Windows pede usuario e senha. Quem ajuda, conectado pelo RustDesk, digita o
   so@valory.com.br e a senha dele ali. A senha nunca fica em arquivo nenhum.
   (Ainda nao testado num PC de colaborador: testar no primeiro.)
+- SEM NINGUEM NO PC (ex.: filial de SP): tela "Usuarios" > "Suporte sem ninguem
+  no computador" > digite a senha fixa 2 vezes > "Gravar senha fixa". Feito uma
+  vez, quem ajuda conecta pelo RustDesk com o ID do PC + essa senha, mesmo na
+  tela de entrada do Windows, e entra com o so@ (ex.: funcionario esqueceu a
+  senha: entra com so@ > app > Usuarios > Redefinir senha).
+  - O ID de cada PC fica na planilha, aba "Inventario", coluna "ID do suporte".
+  - A senha fixa vai direto para o RustDesk (cifrada); nao fica em arquivo,
+    registro nem planilha. Minimo 10 caracteres, letras e numeros.
+  - Na tomada o PC deixa de dormir (senao ninguem conecta). Notebook com a
+    tampa fechada ainda dorme: deixe aberto ou ajuste a tampa no Windows.
 
 USUARIOS (tela "Usuarios" do menu da esquerda) - so em PC de COLABORADOR
 Computador de socio (Amarildo, Gregorio...): NAO use esta tela, so instale.
