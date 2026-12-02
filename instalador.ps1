@@ -155,6 +155,12 @@ $xamlTexto = @'
                 <TextBlock Name="NavProgramasTxt" Text="Programas" Margin="11,0,0,0" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
+            <Border Name="NavUsuarios" Height="42" BorderThickness="3,0,0,0" Cursor="Hand" Background="Transparent">
+              <StackPanel Orientation="Horizontal" Margin="15,0,0,0" VerticalAlignment="Center">
+                <TextBlock Name="NavUsuariosIco" Text="&#xE716;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"/>
+                <TextBlock Name="NavUsuariosTxt" Text="Usuários" Margin="11,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
             <Border Name="NavPc" Height="42" BorderThickness="3,0,0,0" Cursor="Hand" Background="Transparent">
               <StackPanel Orientation="Horizontal" Margin="15,0,0,0" VerticalAlignment="Center">
                 <TextBlock Name="NavPcIco" Text="&#xE7F8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"/>
@@ -272,6 +278,54 @@ $xamlTexto = @'
             </DockPanel>
           </Border>
         </StackPanel>
+
+        <!-- ===== USUARIOS ===== -->
+        <ScrollViewer Name="TelaUsuarios" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="22,16,22,14">
+          <TextBlock Text="Usuários" FontSize="21" FontWeight="SemiBold"/>
+          <TextBlock Text="Quem entra neste computador. O administrador da Valory redefine senhas e libera instalações." Foreground="#5F6470" Margin="0,2,0,14" TextWrapping="Wrap"/>
+          <Border Style="{StaticResource Cartao}" Padding="18,12" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="Administrador da Valory" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
+              <DockPanel Margin="0,10,0,0">
+                <Button Name="BtAdminValory" DockPanel.Dock="Right" Style="{StaticResource BtPri}" Content="Incluir como administrador" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <Border Width="38" Height="38" CornerRadius="19" Background="#FFEEE8" VerticalAlignment="Center">
+                  <TextBlock Text="&#xEA18;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#D23703" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Name="AdmConta" FontWeight="SemiBold" FontSize="14"/>
+                  <TextBlock Name="AdmSituacao" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Background="#F4F5F7" CornerRadius="6" Padding="12,8" Margin="0,10,0,0">
+                <TextBlock Name="AdmDica" Foreground="#5F6470" FontSize="12" TextWrapping="Wrap"/>
+              </Border>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Cartao}" Padding="18,12" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="Contas deste computador" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6"/>
+              <StackPanel Name="ContasLinhas"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Cartao}" Padding="18,12">
+            <StackPanel>
+              <TextBlock Text="Novo colaborador" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
+              <DockPanel Margin="0,10,0,0">
+                <Button Name="BtCriarUsuario" DockPanel.Dock="Right" Style="{StaticResource BtPri}" Content="Criar usuário" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Nome" Foreground="#5F6470" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBox Name="NovoNome" Style="{StaticResource Campo}" Width="190"/>
+                  <TextBlock Text="Usuário" Foreground="#5F6470" VerticalAlignment="Center" Margin="16,0,8,0"/>
+                  <TextBox Name="NovoUsuario" Style="{StaticResource Campo}" Width="150" CharacterCasing="Lower"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Text="Ele cria a própria senha no primeiro acesso  ·  entra como usuário padrão: usa tudo, mas instalar programa pede o administrador" Foreground="#5F6470" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              <TextBlock Name="UsuAviso" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        </ScrollViewer>
       </Grid>
     </Grid>
 
@@ -738,13 +792,95 @@ $ui.BtInventario.Add_Click({
     $script:invH = $script:invPs.BeginInvoke()
 })
 
+# ---------------- usuarios (so a mao: nenhuma instalacao mexe em contas) ----------------
+function Set-AvisoUsu($texto, $cor = '#5F6470') { $ui.UsuAviso.Foreground = Get-Cor $cor; $ui.UsuAviso.Text = $texto }
+function Invoke-Acao($acao, $usuario, $nome) {
+    if ($Captura) {   # ensaio: confere o nome de verdade, mas nao muda conta nenhuma
+        $motivo = if ($acao -eq 'criar') { $m = Test-NomeUsuario $usuario @(Get-ContasLocais); if (-not $m -and -not "$nome".Trim()) { 'Digite o nome da pessoa.' } else { $m } }
+        $r = if ($motivo) { @{ Ok = $false; Msg = $motivo } } else { @{ Ok = $true; Msg = "(ensaio: nada feito) $acao $usuario" } }
+    } else { $r = Invoke-AcaoUsuario $acao $usuario $nome }
+    Write-Registro "usuarios: $acao $usuario -> $(if ($r.Ok) { 'ok' } else { 'recusado' }): $($r.Msg)"
+    Update-TelaUsuarios
+    Set-AvisoUsu "$(if ($r.Ok) { [char]0x2713 } else { [char]0x2715 })  $($r.Msg)" $(if ($r.Ok) { '#1F7A33' } else { '#96280D' })
+    $r
+}
+# botao que pede um segundo clique para confirmar (nada de janelinha de confirmacao)
+function New-BtConfirma($texto, $acao, $usuario) {
+    $b = [Windows.Controls.Button]::new(); $b.Content = $texto; $b.Style = $win.FindResource('Bt'); $b.Margin = New-Margem 8 0 0 0; $b.Padding = New-Margem 12 6 12 6
+    $b.Tag = @{ Texto = $texto; Acao = $acao; Usuario = $usuario; Armado = $false }
+    $b.Add_Click({
+        param($s)
+        if (-not $s.Tag.Armado) { $s.Tag.Armado = $true; $s.Content = 'Clique de novo para confirmar'; return }
+        [void](Invoke-Acao $s.Tag.Acao $s.Tag.Usuario $null)
+    })
+    $b.Add_MouseLeave({ param($s) if ($s.Tag.Armado) { $s.Tag.Armado = $false; $s.Content = $s.Tag.Texto } })
+    $b
+}
+function New-Selo($texto, $fundo, $cor) {
+    $bd = [Windows.Controls.Border]::new(); $bd.Background = Get-Cor $fundo; $bd.CornerRadius = [Windows.CornerRadius]::new(10); $bd.Padding = New-Margem 9 2 9 2
+    $bd.HorizontalAlignment = 'Left'; $bd.VerticalAlignment = 'Center'; $bd.Child = New-Texto $texto $cor 12; $bd
+}
+function Update-TelaUsuarios {
+    $ui.AdmConta.Text = $ContaAdminValory
+    $ui.ContasLinhas.Children.Clear()
+    try { $contas = @(Get-ContasLocais); $admOk = Test-AdminValory $contas }
+    catch { [void]$ui.ContasLinhas.Children.Add((New-Texto "Não consegui ler as contas: $($_.Exception.Message)" '#96280D')); return }
+    $ui.AdmSituacao.Text = "Conta Microsoft  $([char]0x00B7)  " + $(switch -Wildcard ($admOk) {
+        'email'  { 'incluído como administrador; ainda falta entrar uma vez com ele neste computador' }
+        'conta:*' { "já é administrador (é a conta ""$($admOk.Substring(6))"" da lista abaixo)" }
+        default  { 'ainda não é administrador neste computador' } })
+    $ui.AdmSituacao.Foreground = Get-Cor $(if ($admOk -like 'conta:*') { '#1F7A33' } else { '#A15C00' })
+    $ui.BtAdminValory.Visibility = if ($admOk) { 'Collapsed' } else { 'Visible' }
+    $ui.AdmDica.Text = "Depois de incluir, entre uma vez neste computador com a senha do $($ContaAdminValory.Split('@')[0])@. Só então o colaborador passa a usuário padrão. Computador de sócio: deixe como está, sem o $($ContaAdminValory.Split('@')[0])@."
+    $cab = [Windows.Controls.Grid]::new()
+    foreach ($larg in 230, 110, 130, 120, $null) { $cab.ColumnDefinitions.Add((New-Coluna $larg)) }
+    $i = 0; foreach ($t in 'Usuário', 'Tipo de conta', 'Permissão', 'Último acesso') { $x = New-Texto $t '#8A8F99' 12; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$cab.Children.Add($x) }
+    [void]$ui.ContasLinhas.Children.Add($cab)
+    foreach ($c in $contas) {
+        $g = [Windows.Controls.Grid]::new(); $g.Margin = New-Margem 0 8 0 8
+        foreach ($larg in 230, 110, 130, 120, $null) { $g.ColumnDefinitions.Add((New-Coluna $larg)) }
+        $quem = [Windows.Controls.StackPanel]::new()
+        [void]$quem.Children.Add((New-Texto "$($c.Usuario)$(if ($c.Atual) { '  (em uso agora)' })" '#191C22' 13.5 'SemiBold'))
+        if ($c.Nome) { [void]$quem.Children.Add((New-Texto $c.Nome '#5F6470' 12)) }
+        $tipo = New-Texto $(if ($c.Microsoft) { 'Microsoft' } else { 'Local' }); [Windows.Controls.Grid]::SetColumn($tipo, 1)
+        $selo = if (-not $c.Ativa) { New-Selo 'Desativada' '#ECEDF0' '#8A8F99' } elseif ($c.Admin) { New-Selo 'Administrador' '#FFF1D6' '#A15C00' } else { New-Selo 'Padrão' '#ECEDF0' '#3A3F4A' }
+        [Windows.Controls.Grid]::SetColumn($selo, 2)
+        $quando = if ($c.Atual) { 'agora' } elseif (-not $c.UltimoAcesso) { '—' } elseif ($c.UltimoAcesso.Date -eq (Get-Date).Date) { "hoje, $($c.UltimoAcesso.ToString('HH:mm'))" } else { $c.UltimoAcesso.ToString('dd/MM/yyyy') }
+        $ult = New-Texto $quando; [Windows.Controls.Grid]::SetColumn($ult, 3)
+        $bts = [Windows.Controls.StackPanel]::new(); $bts.Orientation = 'Horizontal'; $bts.HorizontalAlignment = 'Right'; [Windows.Controls.Grid]::SetColumn($bts, 4)
+        if (-not $c.Ativa) { [void]$bts.Children.Add((New-BtConfirma 'Reativar' 'reativar' $c.Usuario)) }
+        else {
+            if (-not $c.Microsoft) { [void]$bts.Children.Add((New-BtConfirma 'Redefinir senha' 'senha' $c.Usuario)) }
+            if ($c.Admin) { [void]$bts.Children.Add((New-BtConfirma 'Tornar padrão' 'padrao' $c.Usuario)) }
+            elseif (-not $c.Atual) { [void]$bts.Children.Add((New-BtConfirma 'Desativar' 'desativar' $c.Usuario)) }
+        }
+        foreach ($el in $quem, $tipo, $selo, $ult, $bts) { [void]$g.Children.Add($el) }
+        $linha = [Windows.Controls.Border]::new(); $linha.BorderBrush = Get-Cor '#ECEDF0'; $linha.BorderThickness = New-Margem 0 1 0 0; $linha.Child = $g
+        [void]$ui.ContasLinhas.Children.Add($linha)
+    }
+}
+$ui.BtAdminValory.Add_Click({ [void](Invoke-Acao 'admin-valory' $null $null) })
+$ui.BtCriarUsuario.Add_Click({
+    $r = Invoke-Acao 'criar' $ui.NovoUsuario.Text.Trim() $ui.NovoNome.Text
+    if ($r.Ok) { $ui.NovoUsuario.Text = ''; $ui.NovoNome.Text = '' }
+})
+# sugere o usuario a partir do nome (Claudio Souza -> claudio.souza), sem acento
+$ui.NovoNome.Add_TextChanged({
+    $sem = $ui.NovoNome.Text.Trim().ToLower().Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', ''
+    $p = @($sem -split '\s+' | Where-Object { $_ } | ForEach-Object { $_ -replace '[^a-z0-9]', '' } | Where-Object { $_ })
+    $sug = if ($p.Count -ge 2) { "$($p[0]).$($p[-1])" } elseif ($p.Count) { $p[0] } else { '' }
+    $ui.NovoUsuario.Text = if ($sug.Length -gt 20) { $sug.Substring(0, 20) } else { $sug }
+})
+
 # ---------------- navegacao ----------------
-function Show-Tela($qual) {   # 'programas' | 'instalando' | 'pc'
+function Show-Tela($qual) {   # 'programas' | 'instalando' | 'pc' | 'usuarios'
     $script:tela = $qual
     $ui.TelaProgramas.Visibility = if ($qual -eq 'programas') { 'Visible' } else { 'Collapsed' }
     $ui.TelaInstalando.Visibility = if ($qual -eq 'instalando') { 'Visible' } else { 'Collapsed' }
     $ui.TelaPc.Visibility = if ($qual -eq 'pc') { 'Visible' } else { 'Collapsed' }
-    foreach ($par in @(@('NavProgramas', ($qual -ne 'pc')), @('NavPc', ($qual -eq 'pc')))) {
+    $ui.TelaUsuarios.Visibility = if ($qual -eq 'usuarios') { 'Visible' } else { 'Collapsed' }
+    if ($qual -eq 'usuarios') { Update-TelaUsuarios }
+    foreach ($par in @(@('NavProgramas', ($qual -in 'programas', 'instalando')), @('NavUsuarios', ($qual -eq 'usuarios')), @('NavPc', ($qual -eq 'pc')))) {
         $aceso = $par[1]
         $ui[$par[0]].Background = Get-Cor $(if ($aceso) { '#FFEEE8' } else { '#00FFFFFF' })
         $ui[$par[0]].BorderBrush = Get-Cor $(if ($aceso) { '#FF5921' } else { '#00FFFFFF' })
@@ -756,6 +892,7 @@ function Show-Tela($qual) {   # 'programas' | 'instalando' | 'pc'
 }
 $ui.NavProgramas.Add_MouseLeftButtonUp({ Show-Tela $(if ($script:rodando -or $script:fim) { 'instalando' } else { 'programas' }) })
 $ui.NavPc.Add_MouseLeftButtonUp({ Show-Tela 'pc' })
+$ui.NavUsuarios.Add_MouseLeftButtonUp({ Show-Tela 'usuarios' })
 $win.Add_Closing({ param($s, $e) if ($script:rodando) { $e.Cancel = $true; Show-Tela 'instalando'; $ui.InstSub.Text = 'Aguarde terminar antes de fechar.' } })
 # erro inesperado na tela: vai para o registro e a janela continua aberta (antes ela sumia sem aviso)
 $win.Dispatcher.add_UnhandledException({ param($s, $e) Write-Registro "ERRO na tela: $($e.Exception.Message) | $($e.Exception.InnerException.Message)"; $e.Handled = $true })
@@ -908,6 +1045,17 @@ if ($Captura) {
         elseif ($script:passo -eq 5) {
             $script:fim = $false; Show-Tela 'pc'
             Save-Tela (Join-Path $Captura 'tela-5-computador.png'); $script:log += "este computador: $($ui.CabPc.Text)"
+        }
+        elseif ($script:passo -eq 6) {   # usuarios: entradas erradas de proposito, depois a certa
+            $t0 = $relogio.ElapsedMilliseconds; Show-Tela 'usuarios'; $script:log += "usuarios: tela montada em $($relogio.ElapsedMilliseconds - $t0) ms; contas: $($ui.ContasLinhas.Children.Count - 1); so@: $($ui.AdmSituacao.Text)"
+            foreach ($u in 'claudio souza', 'administrador', $env:USERNAME, '') { $ui.NovoNome.Text = 'Teste'; $ui.NovoUsuario.Text = $u; Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar ""$u"": $($ui.UsuAviso.Text)" }
+            $ui.NovoNome.Text = ''; $ui.NovoUsuario.Text = 'ok'; Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar sem nome: $($ui.UsuAviso.Text)"
+            $ui.NovoNome.Text = 'Cláudio de Souza'; $script:log += "sugestao para 'Cláudio de Souza': $($ui.NovoUsuario.Text)"
+            Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar certo: $($ui.UsuAviso.Text)"
+            $bt = $ui.ContasLinhas.Children[1].Child.Children[4].Children[0]
+            Invoke-Clique $bt; $script:log += "1o clique em '$($bt.Tag.Texto)': botao virou '$($bt.Content)'"
+            $ui.NovoNome.Text = 'Cláudio Souza'
+            Save-Tela (Join-Path $Captura 'tela-6-usuarios.png')
         }
         else {
             $ensaio.Stop()

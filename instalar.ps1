@@ -678,6 +678,108 @@ function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('Desktop'
     $lnk.Save()
 }
 
+# ============================== USUARIOS ==============================
+# Modelo da empresa nos computadores de colaborador: so@valory.com.br (conta Microsoft) e administrador; cada
+# colaborador tem uma conta LOCAL padrao. Com isso o administrador redefine senha e desativa conta.
+# Computador de socio: nao se usa nada disto. So pela tela Usuarios, a mao: nenhuma instalacao mexe em contas.
+$ContaAdminValory = 'so@valory.com.br'
+function Get-NomeGrupo($sid) { ([Security.Principal.SecurityIdentifier]$sid).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1] }
+# Membros do grupo Administradores pelo ADSI: o Get-LocalGroupMember da erro quando o grupo tem conta Microsoft
+# que ainda nao entrou no computador (justamente o caso do so@). Se nao der para ler, da erro: as travas nao
+# podem achar que "ninguem e administrador".
+function Get-MembrosAdmin {
+    $g = [adsi]"WinNT://$env:COMPUTERNAME/$(Get-NomeGrupo 'S-1-5-32-544'),group"
+    @($g.Invoke('Members') | ForEach-Object {
+        $bytes = $_.GetType().InvokeMember('objectSid', 'GetProperty', $null, $_, $null)
+        @{ Sid = ([Security.Principal.SecurityIdentifier]::new([byte[]]$bytes, 0)).Value; Caminho = "$($_.GetType().InvokeMember('ADsPath', 'GetProperty', $null, $_, $null))" }
+    })
+}
+# Contas de pessoas deste computador (sem as internas do Windows: Administrador, Convidado etc.)
+function Get-ContasLocais {
+    $adm = @(Get-MembrosAdmin | ForEach-Object { $_.Sid })
+    Get-LocalUser | Where-Object { "$($_.SID)" -notmatch '-(500|501|503|504)$' } | ForEach-Object {
+        @{ Usuario = $_.Name; Nome = "$($_.FullName)"; Microsoft = ("$($_.PrincipalSource)" -eq 'MicrosoftAccount'); Admin = ($adm -contains "$($_.SID)")
+           Ativa = [bool]$_.Enabled; UltimoAcesso = $_.LastLogon; Atual = ($_.Name -eq $env:USERNAME) }
+    }
+}
+# Antes do 1o acesso o grupo guarda o e-mail; depois, a conta vira local com o comeco do e-mail (ate 5 letras: "so").
+# ponytail: o nome curto pode repetir com outra conta Microsoft; so serve para o aviso da tela, nao para as travas.
+# Devolve 'email' (incluido, ainda nao entrou), 'conta:<nome>' (provavel: conta Microsoft administradora com esse nome) ou $null.
+function Test-AdminValory($contas = @(Get-ContasLocais)) {
+    if (Get-MembrosAdmin | Where-Object { $_.Caminho -like "*$ContaAdminValory" }) { return 'email' }
+    $curto = $ContaAdminValory.Split('@')[0]; $curto = $curto.Substring(0, [Math]::Min(5, $curto.Length))
+    if ($contas | Where-Object { $_.Usuario -eq $curto -and $_.Microsoft -and $_.Admin }) { return "conta:$curto" }
+    $null
+}
+# $null = nome de usuario valido; senao, o motivo
+function Test-NomeUsuario($usuario, $contas) {
+    $u = "$usuario"
+    if (-not $u) { return 'Digite o usuário (ex.: claudio.souza).' }
+    if ($u -cnotmatch '^[a-z0-9][a-z0-9._-]{0,19}$') { return 'Usuário: só letras minúsculas sem acento, números, ponto, hífen e sublinhado (até 20), sem espaço.' }
+    if ($u -match '^(administrador|administrator|convidado|guest|defaultaccount|defaultuser\d*|wdagutilityaccount|system|so)$') { return "O nome ""$u"" é reservado." }
+    if ($contas | Where-Object { $_.Usuario -eq $u }) { return "Já existe o usuário ""$u"" neste computador." }
+    $null
+}
+# senha em branco + "troca a senha no proximo acesso" (separado para o teste poder simular)
+function Set-SenhaVazia($usuario) { ([adsi]"WinNT://$env:COMPUTERNAME/$usuario,user").SetPassword('') }
+function Set-TrocaSenha($usuario) { net.exe user $usuario /logonpasswordchg:yes *> $null; $LASTEXITCODE -eq 0 }
+function Add-NoGrupo($sid, $membro) {   # $true = entrou agora ou ja estava
+    try { Add-LocalGroupMember -SID $sid -Member $membro -ErrorAction Stop; $true }
+    catch { "$($_.FullyQualifiedErrorId)" -like 'MemberExists*' }
+}
+# Acao: criar | senha | padrao | desativar | reativar | admin-valory. Devolve @{ Ok; Msg }. As travas existem para
+# ninguem ficar sem entrar no computador: nunca tira o ultimo administrador ativo, nunca desativa quem esta logado.
+function Invoke-AcaoUsuario($acao, $usuario, $nome) {
+    function Resp($ok, $msg) { @{ Ok = $ok; Msg = $msg } }
+    try {
+        $contas = @(Get-ContasLocais)
+        $c = $contas | Where-Object { $_.Usuario -eq $usuario } | Select-Object -First 1
+        $outrosAdmins = @($contas | Where-Object { $_.Admin -and $_.Ativa -and $_.Usuario -ne $usuario })
+        if ($acao -in 'senha', 'padrao', 'desativar', 'reativar' -and -not $c) { return (Resp $false "Não achei o usuário ""$usuario"".") }
+        $semTroca = ' (o Windows não aceitou marcar "trocar senha no próximo acesso": peça para ele criar a senha em Configurações > Contas)'
+        switch ($acao) {
+            'criar' {
+                $motivo = Test-NomeUsuario $usuario $contas
+                if ($motivo) { return (Resp $false $motivo) }
+                if (-not "$nome".Trim()) { return (Resp $false 'Digite o nome da pessoa.') }
+                New-LocalUser -Name $usuario -FullName "$nome".Trim() -NoPassword -ErrorAction Stop | Out-Null
+                if (-not (Add-NoGrupo 'S-1-5-32-545' $usuario)) { return (Resp $false "Usuário ""$usuario"" criado, mas não entrou no grupo Usuários: confira em Configurações > Contas.") }
+                if (-not (Set-TrocaSenha $usuario)) { return (Resp $true "Usuário ""$usuario"" criado como padrão, sem senha$semTroca.") }
+                return (Resp $true "Usuário ""$usuario"" criado como padrão, sem senha: ele cria a senha no primeiro acesso.")
+            }
+            'senha' {
+                if ($c.Microsoft) { return (Resp $false "A conta ""$usuario"" é Microsoft: a senha dela só se redefine no site da Microsoft (account.microsoft.com).") }
+                Set-SenhaVazia $usuario
+                if (-not (Set-TrocaSenha $usuario)) { return (Resp $true "Senha de ""$usuario"" apagada$semTroca.") }
+                return (Resp $true "Senha de ""$usuario"" apagada: no próximo acesso ele cria uma nova.")
+            }
+            'padrao' {
+                if (-not $c.Admin) { return (Resp $true """$usuario"" já é usuário padrão.") }
+                if (-not $outrosAdmins) { return (Resp $false """$usuario"" é o único administrador ativo. Inclua o $ContaAdminValory como administrador e entre uma vez com ele antes.") }
+                Remove-LocalGroupMember -SID 'S-1-5-32-544' -Member $usuario -ErrorAction Stop
+                [void](Add-NoGrupo 'S-1-5-32-545' $usuario)
+                return (Resp $true """$usuario"" agora é usuário padrão (os arquivos dele continuam iguais). Vale a partir do próximo acesso.")
+            }
+            'desativar' {
+                if ($c.Atual) { return (Resp $false 'Não dá para desativar a conta que está em uso agora.') }
+                if ($c.Admin -and -not $outrosAdmins) { return (Resp $false """$usuario"" é o único administrador ativo: não pode ser desativado.") }
+                Disable-LocalUser -Name $usuario -ErrorAction Stop
+                return (Resp $true "Conta ""$usuario"" desativada (os arquivos ficam; para voltar: Reativar).")
+            }
+            'reativar' { Enable-LocalUser -Name $usuario -ErrorAction Stop; return (Resp $true "Conta ""$usuario"" reativada.") }
+            'admin-valory' {
+                if (Add-NoGrupo 'S-1-5-32-544' "MicrosoftAccount\$ContaAdminValory") { }
+                else {   # plano B: o net.exe aceita conta Microsoft que ainda nao entrou no computador
+                    net.exe localgroup "$(Get-NomeGrupo 'S-1-5-32-544')" "MicrosoftAccount\$ContaAdminValory" /add *> $null
+                    if (-not (Test-AdminValory)) { return (Resp $false "O Windows não aceitou incluir o $ContaAdminValory por aqui. Faça em Configurações > Contas > Outros usuários > Adicionar conta, e mude o tipo para Administrador.") }
+                }
+                return (Resp $true "$ContaAdminValory é administrador. Entre uma vez com ele neste computador antes de passar o colaborador para padrão.")
+            }
+            default { return (Resp $false "Ação desconhecida: $acao") }
+        }
+    } catch { return (Resp $false "Não consegui: $($_.Exception.Message)") }
+}
+
 if ($Carregar) { return }   # a tela (instalador.ps1) so precisa da lista e das funcoes
 
 # ============================== SEM TELA ==============================

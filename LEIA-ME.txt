@@ -42,7 +42,8 @@ COMO USAR
    (ela precisa ser administradora), de dois cliques em INSTALAR.bat e aceite
    o pedido de administrador. Se usar outra conta, WhatsApp e Outlook vao
    para a conta errada.
-3. Abre a tela "Programas": uma lista so, ja marcada no PADRAO DA EMPRESA.
+3. (PC de colaborador) Tela "Usuarios": ver USUARIOS abaixo.
+   Abre a tela "Programas": uma lista so, ja marcada no PADRAO DA EMPRESA.
    - Digite "Quem usa este computador?" (vai para o inventario).
    - Botoes de cima: "Expressa - padrao da empresa" e "Completa" (o padrao + os
      extras: Sped Contabil, Tesseract OCR, Python, TreeSize Free e o token A3)
@@ -156,6 +157,25 @@ SUPORTE REMOTO (RustDesk)
 - Vem do GitHub oficial do RustDesk (versao 1.5.3, conferida pela impressao
   digital). Para trocar de versao: mudar nome e Sha256 em $Grandes no instalar.ps1.
 - O Chrome Remote Desktop continua instalado como reserva.
+- Colaborador como usuario padrao: quando algo pede administrador, a tela do
+  Windows pede usuario e senha. Quem ajuda, conectado pelo RustDesk, digita o
+  so@valory.com.br e a senha dele ali. A senha nunca fica em arquivo nenhum.
+  (Ainda nao testado num PC de colaborador: testar no primeiro.)
+
+USUARIOS (tela "Usuarios" do menu da esquerda) - so em PC de COLABORADOR
+Computador de socio (Amarildo, Gregorio...): NAO use esta tela, so instale.
+Nenhuma instalacao (Expressa, Completa, automatica) mexe em contas: so esta tela.
+1. "Incluir como administrador": poe o so@valory.com.br (conta Microsoft) como
+   administrador. Depois ENTRE UMA VEZ no PC com o so@ (e a senha dele).
+2. "Novo colaborador": nome e usuario (sugere claudio.souza). Cria conta LOCAL
+   padrao, sem senha: ele cria a senha no primeiro acesso. Os programas
+   instalados pelo administrador ja aparecem para ele.
+3. Na lista das contas: "Redefinir senha" (apaga a senha; ele cria outra no
+   proximo acesso), "Tornar padrao" (tira o administrador; arquivos ficam) e
+   "Desativar"/"Reativar" (ninguem e apagado). Todo botao pede um 2o clique.
+- Travas: nunca tira o ultimo administrador ativo, nunca desativa a conta em
+  uso, nao redefine senha de conta Microsoft (essa e no site da Microsoft).
+- Tudo fica no registro (instalador.log).
 
 RELATORIOS DOS COMPUTADORES
 - No fim da instalacao e toda segunda (depois da atualizacao automatica), cada
@@ -217,7 +237,7 @@ Edite a lista no comeco do instalar.ps1. Ele tem acentos: no Bloco de Notas use
 "Salvar como" > Codificacao "UTF-8 com BOM", senao os acentos quebram.
 Conferir sem instalar nada (no PowerShell, dentro desta pasta):
   powershell -ExecutionPolicy Bypass -File instalar.ps1 -Teste
-Ver as telas sem instalar nada (a janela abre, clica sozinha, gera tela-1..5.png
+Ver as telas sem instalar nada (a janela abre, clica sozinha, gera tela-1..6.png
 e ensaio.txt com os tempos de abertura, e fecha):
   powershell -STA -ExecutionPolicy Bypass -File instalador.ps1 -Captura C:\pasta
 Regra da tela (instalador.ps1): nada demorado roda dentro dela; tudo vai para o
