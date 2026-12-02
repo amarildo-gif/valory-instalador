@@ -30,9 +30,9 @@ $Catalogo = @(
     @{ Nome = 'Google Earth Pro';                  Grupo = 'Google';                   Icone = 'earth';         Tipo = 'winget'; Id = 'Google.EarthPro' }
     @{ Nome = 'Área de Trabalho Remota do Chrome'; Grupo = 'Google';                   Icone = 'remotedesktop'; Tipo = 'winget'; Id = 'Google.ChromeRemoteDesktopHost' }
     # precisa do Outlook do Office; o winget exige o pacote Microsoft.Office (que falha), por isso sem dependencias
-    @{ Nome = 'Google Workspace Sync (Outlook)';   Grupo = 'Google';                   Icone = 'workspace';     Tipo = 'winget'; Id = 'Google.WorkspaceSyncForMicrosoftOutlook'; PrecisaOutlook = $true; SemDependencias = $true }
-    @{ Nome = 'Outlook (novo)';                    Grupo = 'Escritório e comunicação'; Icone = 'outlook';       Tipo = 'winget'; Id = 'Microsoft.Outlook' }
-    @{ Nome = 'WhatsApp';                          Grupo = 'Escritório e comunicação'; Icone = 'whatsapp';      Tipo = 'loja';   Id = '9NKSQGP7F2NH' }
+    @{ Nome = 'Google Workspace Sync (Outlook)';   Grupo = 'Google';                   Icone = 'workspace';     Tipo = 'winget'; Id = 'Google.WorkspaceSyncForMicrosoftOutlook'; PrecisaOutlook = $true; SemDependencias = $true; Expressa = $false }
+    @{ Nome = 'Outlook (novo)';                    Grupo = 'Escritório e comunicação'; Icone = 'outlook';       Tipo = 'winget'; Id = 'Microsoft.Outlook'; Expressa = $false }
+    @{ Nome = 'WhatsApp';                          Grupo = 'Escritório e comunicação'; Icone = 'whatsapp';      Tipo = 'loja';   Id = '9NKSQGP7F2NH'; Expressa = $false }
     @{ Nome = 'Sped Contábil';                     Grupo = 'Trabalho';                 Icone = 'sped';          Tipo = 'winget'; Id = "ReceitaFederaldoBrasil.SpedCont$([char]0xE1)bil"; Expressa = $false }
     @{ Nome = 'Adobe Reader';                      Grupo = 'Trabalho';                 Icone = 'acrobat';       Tipo = 'winget'; Id = 'Adobe.Acrobat.Reader.64-bit' }
     # Reserva: versao usada so se a mais nova falhar (a 6.3.1 deu erro 404 em 23/11/2026)
@@ -40,7 +40,7 @@ $Catalogo = @(
     @{ Nome = 'Tesseract OCR';                     Grupo = 'Trabalho';                 Icone = '';              Tipo = 'winget'; Id = 'UB-Mannheim.TesseractOCR'; Expressa = $false }
     @{ Nome = 'Python';                            Grupo = 'Trabalho';                 Icone = 'python';        Tipo = 'winget'; Id = 'Python.PythonInstallManager'; Expressa = $false }
     # TS-Sisreg: instala em modo demonstracao; o usuario ativa depois (botao "Licenca" + login da Tecsys)
-    @{ Nome = 'TS-Sisreg (Tecsys)';                Grupo = 'Trabalho';                 Icone = 'tecsys';        Tipo = 'msizip'; Arquivo = 'TS-Setup.zip'; Fabricante = 'Tecsys Engenharia LTDA'; Detecta = '*TS-Sisreg*'; Pendente = 'TS-Sisreg: abra, clique em "Licença" e entre com o login da Tecsys para ativar' }
+    @{ Nome = 'TS-Sisreg (Tecsys)';                Grupo = 'Trabalho';                 Icone = 'tecsys';        Tipo = 'msizip'; Arquivo = 'TS-Setup.zip'; Fabricante = 'Tecsys Engenharia LTDA'; Detecta = '*TS-Sisreg*'; Expressa = $false; Pendente = 'TS-Sisreg: abra, clique em "Licença" e entre com o login da Tecsys para ativar' }
     @{ Nome = '7-Zip';                             Grupo = 'Utilitários';              Icone = '7zip';          Tipo = 'winget'; Id = '7zip.7zip' }
     @{ Nome = 'Lightshot';                         Grupo = 'Utilitários';              Icone = 'lightshot';     Tipo = 'winget'; Id = 'Skillbrains.Lightshot' }
     @{ Nome = 'Image Resizer';                     Grupo = 'Utilitários';              Icone = '';              Tipo = 'winget'; Id = 'BriceLambson.ImageResizerforWindows' }
@@ -59,6 +59,9 @@ $Catalogo = @(
     @{ Nome = 'OneDrive desligado';                Grupo = 'Ajustes do Windows';       Glifo = 'E753';          Tipo = 'onedrive' }
     @{ Nome = 'Driver Booster sem notificações';   Grupo = 'Ajustes do Windows';       Icone = 'driverbooster'; Tipo = 'dbquieto' }
     @{ Nome = 'Atalho "Instalador Valory"';        Grupo = 'Ajustes do Windows';       Icone = 'valory';        Tipo = 'atalho' }
+    # Leva os ajustes que sao de cada usuario (fundo, OneDrive, sugestoes, complemento) para TODOS os perfis e tira as
+    # perguntas do primeiro acesso de um usuario novo. Detalhes no perfil.ps1.
+    @{ Nome = 'Ajustes para todos os usuários';    Grupo = 'Ajustes do Windows';       Glifo = 'E716';          Tipo = 'perfil' }
     # McAfee: o instalador baixado da conta da assinatura traz o codigo dela NO NOME do arquivo (nao renomear).
     # Por isso fica so no pen drive/Drive (extras\McAfee_Installer...exe) e o nome nunca aparece aqui (repositorio publico).
     # A McAfee de fabrica (Dell) se vincula sozinha a conta do Windows e nao passa para a assinatura paga: sai antes.
@@ -83,6 +86,7 @@ $JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao 
 $Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
 $NomeTarefa = 'Valory - Atualizar programas'
 $NomeLimpeza = 'Valory - Limpeza do computador'
+$ComandoPerfil = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $env:ProgramData 'Valory\perfil.ps1')`""   # roda em toda entrada no Windows
 $PastaFundos = Join-Path $env:ProgramData 'Valory\planos-de-fundo'   # as 4 imagens ficam aqui em cada computador
 $Saida      = if ($Carregar) { 'Out-Null' } else { 'Out-Host' }   # na tela, a saida do winget nao aparece
 
@@ -338,7 +342,14 @@ function Test-JaInstalado($it, $ids) {
         'token'       { return (Test-Registro 'SafeNet Authentication Client*') }
         'complemento' { return (Test-Complemento) }
         'tarefa'      { return [bool](Get-Tarefa $NomeTarefa) }
-        'limpeza'     { return [bool](Get-Tarefa $NomeLimpeza) }
+        'limpeza'     { return [bool](Get-Tarefa $NomeLimpeza) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Limpeza do computador.lnk')) }
+        'perfil'      {
+            $a = Join-Path $env:ProgramData 'Valory\perfil.ps1'; $k = Join-Path $Kit 'perfil.ps1'
+            if (-not (Test-Path -LiteralPath $a)) { return $false }
+            if ((Test-Path -LiteralPath $k) -and (Get-FileHash -LiteralPath $a).Hash -ne (Get-FileHash -LiteralPath $k).Hash) { return $false }   # versao nova: grava de novo
+            return ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).ValoryPerfil -eq $ComandoPerfil) -and
+                ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -ErrorAction SilentlyContinue).DisablePrivacyExperience -eq 1)
+        }
         'suporte'     { return [bool](Get-Service RustDesk -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Suporte Valory.lnk')) -and (Test-Path -LiteralPath (Join-Path $env:ProgramData 'Valory\suporte.ico')) }
         'fundo'       { return ("$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -like "$PastaFundos\*") }
         'onedrive'    { return [bool](Test-OneDriveDesligado) }
@@ -404,6 +415,7 @@ function Test-Item($it) {
         'limpeza' { foreach ($f in 'limpeza.bat', 'limpeza.ico') { if (-not (Test-Path -LiteralPath (Join-Path $Kit "extras\$f"))) { return "falta extras\$f" } } }
         'fundo'   { foreach ($n in 1..4) { if (-not (Test-Path -LiteralPath (Join-Path $Kit "fundos\valory-$n.jpg"))) { return "falta fundos\valory-$n.jpg" } } }
         'atalho'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
+        'perfil'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'perfil.ps1'))) { return 'falta o perfil.ps1' } }
         'suporte' {
             if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\suporte.ico'))) { return 'falta icones\suporte.ico' }
             $rel = "extras\$($it.Arquivo)"
@@ -623,6 +635,7 @@ function Invoke-Item($it) {
             New-Item -ItemType Directory -Force $PastaFundos | Out-Null
             Copy-Item -Path (Join-Path $origem 'valory-*.jpg') -Destination $PastaFundos -Force
             $alvo = Join-Path $PastaFundos "valory-$n.jpg"
+            Set-Content -LiteralPath (Join-Path $env:ProgramData 'Valory\fundo.txt') -Value $n   # o perfil.ps1 poe a mesma imagem nos outros usuarios
             if ("$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -eq $alvo) { return $r }
             if (Set-PlanoDeFundo $alvo) { $r.Estado = 'ok' } else { $r.Estado = 'falhou'; $r.Detalhe = 'o Windows recusou a imagem' }
         }
@@ -653,6 +666,46 @@ function Invoke-Item($it) {
             Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
             try { New-AtalhoInstalador; $r.Estado = 'ok' } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
         }
+        'perfil' {
+            # 1) perfil.ps1 em toda entrada no Windows (qualquer usuario, sem administrador);
+            # 2) usuario novo nao ve as perguntas de privacidade nem a animacao do primeiro acesso;
+            # 3) o perfil modelo (de onde nasce cada usuario novo) ja sai com os mesmos ajustes.
+            $tinha = Test-JaInstalado $it
+            $pasta = Join-Path $env:ProgramData 'Valory'; $arq = Join-Path $pasta 'perfil.ps1'
+            New-Item -ItemType Directory -Force $pasta | Out-Null
+            Copy-Item -LiteralPath (Join-Path $Kit 'perfil.ps1') -Destination $arq -Force
+            $zip = Join-Path $Kit 'extras\valory-abrir-pasta.zip'   # complemento do dashboard: cada usuario instala o seu na entrada
+            if (Test-Path -LiteralPath $zip) {
+                $tmp = Join-Path $env:TEMP 'valory-abrir-pasta'
+                Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+                New-Item -ItemType Directory -Force (Join-Path $pasta 'abrir-pasta') | Out-Null
+                Copy-Item -Path (Join-Path $tmp 'Valory-abrir-pasta\*') -Destination (Join-Path $pasta 'abrir-pasta') -Force
+            }
+            # computador onde o fundo ja estava posto antes desta versao: guarda qual imagem e
+            $arqFundo = Join-Path $pasta 'fundo.txt'
+            if (-not (Test-Path -LiteralPath $arqFundo) -and "$((Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).Wallpaper)" -match ([regex]::Escape($PastaFundos) + '\\valory-([1-4])\.jpg$')) {
+                Set-Content -LiteralPath $arqFundo -Value $Matches[1]
+            }
+            Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 'ValoryPerfil' $ComandoPerfil 'String'
+            Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' 'DisablePrivacyExperience' 1 'DWord'
+            Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableFirstLogonAnimation' 0 'DWord'
+            $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+            $modeloOk = $false
+            $ntuser = Join-Path "$((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' -ErrorAction SilentlyContinue).Default)" 'NTUSER.DAT'
+            if (Test-Path -LiteralPath $ntuser) {
+                reg.exe load 'HKU\ValoryModelo' $ntuser *> $null
+                if ($LASTEXITCODE -eq 0) {   # em outro processo: quando ele fecha, solta o registro e o "unload" funciona
+                    & $ps -NoProfile -ExecutionPolicy Bypass -File $arq -Raiz 'Registry::HKEY_USERS\ValoryModelo' *> $null
+                    reg.exe unload 'HKU\ValoryModelo' *> $null; $modeloOk = $LASTEXITCODE -eq 0
+                }
+            }
+            & $ps -NoProfile -ExecutionPolicy Bypass -File $arq *> $null   # quem esta instalando recebe ja
+            if (-not (Test-JaInstalado $it)) { $r.Estado = 'falhou'; $r.Detalhe = 'não consegui gravar (precisa de administrador)' }
+            else {
+                if (-not $tinha) { $r.Estado = 'ok' }
+                if (-not $modeloOk) { $r.Pendente = 'Ajustes para todos: não consegui preparar o perfil modelo; usuário novo recebe os ajustes ao entrar, mas pode ver as perguntas do Windows' }
+            }
+        }
     }
     $r
 }
@@ -672,13 +725,37 @@ function New-AtalhoSuporte($exe, $ico, $pasta = [Environment]::GetFolderPath('Co
     $lnk.Description = 'Suporte Valory: mostra o ID e a senha do atendimento para mandar ao suporte'
     $lnk.Save()
 }
-function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('Desktop')) {
+function New-AtalhoLimpeza($bat, $pasta = [Environment]::GetFolderPath('CommonDesktopDirectory')) {   # de TODOS os usuarios; o antigo (so de quem instalou) sai
+    Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Limpeza do computador.lnk') -Force -ErrorAction SilentlyContinue
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $pasta 'Limpeza do computador.lnk'))
     $lnk.TargetPath = $bat
     $lnk.WorkingDirectory = Split-Path $bat
     $lnk.IconLocation = (Join-Path (Split-Path $bat) 'limpeza.ico') + ',0'
     $lnk.Description = 'Limpa os arquivos temporarios (tambem roda sozinha a cada 3 dias)'
     $lnk.Save()
+}
+
+# ============================== NOME DO COMPUTADOR ==============================
+# O nome novo so vale depois de reiniciar; ate la o Windows guarda o nome "a caminho".
+function Get-NomePcPendente { $n = "$((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName' -ErrorAction SilentlyContinue).ComputerName)"; if ($n -and $n -ne $env:COMPUTERNAME) { $n } }
+function Test-NomePc($nome) {
+    $n = "$nome".Trim()
+    if (-not $n) { return 'Digite o nome novo do computador.' }
+    if ($n.Length -gt 15) { return 'O nome pode ter no máximo 15 caracteres.' }
+    if ($n -notmatch '^[A-Za-z0-9-]+$') { return 'Use só letras sem acento, números e hífen (sem espaço).' }
+    if ($n -match '^-|-$') { return 'O nome não pode começar nem terminar com hífen.' }
+    if ($n -match '^\d+$') { return 'O nome não pode ser só números.' }
+    if ($n -eq $env:COMPUTERNAME -and -not (Get-NomePcPendente)) { return 'Este já é o nome do computador.' }
+    if ($n -eq (Get-NomePcPendente)) { return 'Este nome já está gravado: falta só reiniciar.' }
+}
+function Set-NomePc($nome) {
+    $m = Test-NomePc $nome
+    if ($m) { return @{ Ok = $false; Msg = $m } }
+    $n = "$nome".Trim().ToUpper()
+    try {
+        Rename-Computer -NewName $n -Force -ErrorAction Stop -WarningAction SilentlyContinue | Out-Null
+        @{ Ok = $true; Msg = "Nome gravado: $n. Passa a valer depois de reiniciar o computador." }
+    } catch { @{ Ok = $false; Msg = "O Windows não aceitou: $($_.Exception.Message)" } }
 }
 
 # ============================== USUARIOS ==============================
@@ -748,13 +825,13 @@ function Invoke-AcaoUsuario($acao, $usuario, $nome) {
                 New-LocalUser -Name $usuario -FullName "$nome".Trim() -NoPassword -ErrorAction Stop | Out-Null
                 if (-not (Add-NoGrupo 'S-1-5-32-545' $usuario)) { return (Resp $false "Usuário ""$usuario"" criado, mas não entrou no grupo Usuários: confira em Configurações > Contas.") }
                 if (-not (Set-TrocaSenha $usuario)) { return (Resp $true "Usuário ""$usuario"" criado como padrão, sem senha$semTroca.") }
-                return (Resp $true "Usuário ""$usuario"" criado como padrão, sem senha: ele cria a senha no primeiro acesso.")
+                return (Resp $true "Usuário ""$usuario"" criado como padrão, sem senha: ele cria a senha no primeiro acesso (o Windows pede a senha atual: deixar em BRANCO).")
             }
             'senha' {
                 if ($c.Microsoft) { return (Resp $false "A conta ""$usuario"" é Microsoft: a senha dela só se redefine no site da Microsoft (account.microsoft.com).") }
                 Set-SenhaVazia $usuario
                 if (-not (Set-TrocaSenha $usuario)) { return (Resp $true "Senha de ""$usuario"" apagada$semTroca.") }
-                return (Resp $true "Senha de ""$usuario"" apagada: no próximo acesso ele cria uma nova.")
+                return (Resp $true "Senha de ""$usuario"" apagada: no próximo acesso ele cria uma nova (o Windows pede a senha atual: deixar em BRANCO).")
             }
             'padrao' {
                 if (-not $c.Admin) { return (Resp $true """$usuario"" já é usuário padrão.") }
@@ -826,7 +903,7 @@ if (-not (Initialize-Winget)) {
     exit 1
 }
 $lista = if ($Teste) { $Catalogo } elseif ($Expressa) { @($Catalogo | Where-Object { $_.Expressa }) } else { @($Catalogo | Where-Object { $_.Completa }) }
-if ($Expressa) { Write-Host 'INSTALACAO EXPRESSA (sem Sped Contabil, Tesseract, Python, TreeSize e token A3)' -ForegroundColor Yellow }
+if ($Expressa) { Write-Host 'INSTALACAO EXPRESSA (sem Sped Contabil, Tesseract, Python, TS-Sisreg, TreeSize, token A3, Workspace Sync, Outlook novo e WhatsApp)' -ForegroundColor Yellow }
 if (-not $Teste) { Write-Host 'Deixe o token A3 DESCONECTADO ate o fim da instalacao.' -ForegroundColor Yellow }
 
 $ok = @(); $tinha = @(); $falhou = @(); $pendente = @(); $pedeReinicio = $false; $n = 0

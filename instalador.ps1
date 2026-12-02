@@ -280,6 +280,21 @@ $xamlTexto = @'
         </StackPanel>
 
         <!-- ===== USUARIOS ===== -->
+        <StackPanel Name="TelaTrava" Margin="22,16,22,14" Visibility="Collapsed">
+          <TextBlock Text="Usuários" FontSize="21" FontWeight="SemiBold"/>
+          <TextBlock Text="Área do administrador: contas, senha do suporte e nome do computador." Foreground="#5F6470" Margin="0,2,0,14" TextWrapping="Wrap"/>
+          <Border Style="{StaticResource Cartao}" Padding="18,14" HorizontalAlignment="Left">
+            <StackPanel>
+              <TextBlock Text="Digite o código da Valory para abrir" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <PasswordBox Name="TravaCodigo" Width="230" Padding="8,5" VerticalContentAlignment="Center"/>
+                <Button Name="BtTrava" Style="{StaticResource BtPri}" Content="Abrir" Margin="12,0,0,0"/>
+              </StackPanel>
+              <TextBlock Text="É o mesmo código usado para instalar a McAfee. Vale até fechar o instalador." Foreground="#5F6470" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              <TextBlock Name="TravaAviso" FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#96280D"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
         <ScrollViewer Name="TelaUsuarios" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="22,16,22,14">
           <TextBlock Text="Usuários" FontSize="21" FontWeight="SemiBold"/>
@@ -325,7 +340,7 @@ $xamlTexto = @'
               <StackPanel Name="ContasLinhas"/>
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Cartao}" Padding="18,12">
+          <Border Style="{StaticResource Cartao}" Padding="18,12" Margin="0,0,0,12">
             <StackPanel>
               <TextBlock Text="Novo colaborador" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
               <DockPanel Margin="0,10,0,0">
@@ -337,8 +352,23 @@ $xamlTexto = @'
                   <TextBox Name="NovoUsuario" Style="{StaticResource Campo}" Width="150" CharacterCasing="Lower"/>
                 </StackPanel>
               </DockPanel>
-              <TextBlock Text="Ele cria a própria senha no primeiro acesso  ·  entra como usuário padrão: usa tudo, mas instalar programa pede o administrador" Foreground="#5F6470" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              <TextBlock Text="Ele cria a própria senha no primeiro acesso (o Windows pede a senha atual: deixar em branco)  ·  entra como usuário padrão: usa tudo, mas instalar programa pede o administrador" Foreground="#5F6470" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
               <TextBlock Name="UsuAviso" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Cartao}" Padding="18,12">
+            <StackPanel>
+              <TextBlock Text="Nome deste computador" Foreground="#B83A0E" FontWeight="SemiBold" FontSize="14"/>
+              <TextBlock Name="PcNomeAtual" FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+              <DockPanel Margin="0,10,0,0">
+                <Button Name="BtRenomear" DockPanel.Dock="Right" Style="{StaticResource BtPri}" Content="Renomear" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Nome novo" Foreground="#5F6470" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBox Name="NovoPcNome" Style="{StaticResource Campo}" Width="190" CharacterCasing="Upper" MaxLength="15"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Text="Até 15 caracteres: letras sem acento, números e hífen  ·  passa a valer depois de reiniciar o computador" Foreground="#5F6470" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              <TextBlock Name="PcNomeAviso" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -906,14 +936,60 @@ $ui.NovoNome.Add_TextChanged({
     $ui.NovoUsuario.Text = if ($sug.Length -gt 20) { $sug.Substring(0, 20) } else { $sug }
 })
 
+# ---- nome do computador ----
+function Update-NomePc {
+    $p = Get-NomePcPendente
+    $ui.PcNomeAtual.Text = if ($p) { "Nome atual: $env:COMPUTERNAME  $([char]0x00B7)  depois de reiniciar: $p" } else { "Nome atual: $env:COMPUTERNAME" }
+    $ui.PcNomeAtual.Foreground = Get-Cor $(if ($p) { '#A15C00' } else { '#191C22' })
+}
+function Set-AvisoNomePc($ok, $msg) {
+    $ui.PcNomeAviso.Foreground = Get-Cor $(if ($ok) { '#1F7A33' } else { '#96280D' })
+    $ui.PcNomeAviso.Text = "$(if ($ok) { [char]0x2713 } else { [char]0x2715 })  $msg"
+}
+$script:renArmado = $false
+$ui.BtRenomear.Add_Click({
+    $m = Test-NomePc $ui.NovoPcNome.Text
+    if ($m) { $script:renArmado = $false; $ui.BtRenomear.Content = 'Renomear'; Set-AvisoNomePc $false $m; return }
+    if (-not $script:renArmado) { $script:renArmado = $true; $ui.BtRenomear.Content = 'Confirmar: renomear?'; return }   # segundo clique confirma
+    $script:renArmado = $false; $ui.BtRenomear.Content = 'Renomear'
+    $novo = $ui.NovoPcNome.Text.Trim().ToUpper()
+    $r = if ($Captura) { @{ Ok = $true; Msg = "(ensaio: nada feito) nome $novo aceito" } } else { Set-NomePc $novo }
+    Write-Registro "computador: renomear $env:COMPUTERNAME -> $novo : $(if ($r.Ok) { 'ok' } else { 'recusado' }): $($r.Msg)"
+    if ($r.Ok) { $ui.NovoPcNome.Text = '' }
+    Update-NomePc; Set-AvisoNomePc $r.Ok $r.Msg
+})
+$ui.BtRenomear.Add_MouseLeave({ if ($script:renArmado) { $script:renArmado = $false; $ui.BtRenomear.Content = 'Renomear' } })
+
+# ---- trava da tela Usuarios: so abre com o codigo da Valory (o mesmo da McAfee, conferido pela internet) ----
+# O codigo nao fica no computador nem no GitHub. Vale ate fechar o instalador.
+$script:usuLiberado = $false
+function Open-Usuarios {
+    $c = $ui.TravaCodigo.Password
+    if (-not "$c".Trim()) { $ui.TravaAviso.Text = 'Digite o código da Valory.'; return }
+    $r = if ($Captura) { 'ok' } else { Test-CodigoMcAfee $c }
+    Write-Registro "usuarios: trava -> $(if ($r -eq 'ok') { 'aberta' } else { "recusada ($r)" })"   # o codigo nunca vai para o registro
+    $ui.TravaCodigo.Clear()
+    if ($r -eq 'ok') { $script:usuLiberado = $true; Show-Tela 'usuarios'; return }
+    $ui.TravaAviso.Text = switch ($r) {
+        'codigo'  { 'Código errado.' }
+        'aguarde' { 'Muitas tentativas erradas: espere 10 minutos e tente de novo.' }
+        default   { 'Sem internet: não consegui conferir o código. Confira a conexão e tente de novo.' }
+    }
+}
+$ui.BtTrava.Add_Click({ Open-Usuarios })
+$ui.TravaCodigo.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { Open-Usuarios } })
+
 # ---------------- navegacao ----------------
 function Show-Tela($qual) {   # 'programas' | 'instalando' | 'pc' | 'usuarios'
     $script:tela = $qual
     $ui.TelaProgramas.Visibility = if ($qual -eq 'programas') { 'Visible' } else { 'Collapsed' }
     $ui.TelaInstalando.Visibility = if ($qual -eq 'instalando') { 'Visible' } else { 'Collapsed' }
     $ui.TelaPc.Visibility = if ($qual -eq 'pc') { 'Visible' } else { 'Collapsed' }
-    $ui.TelaUsuarios.Visibility = if ($qual -eq 'usuarios') { 'Visible' } else { 'Collapsed' }
-    if ($qual -eq 'usuarios') { Update-TelaUsuarios; Update-Suporte }
+    $travado = $qual -eq 'usuarios' -and -not $script:usuLiberado
+    $ui.TelaTrava.Visibility = if ($travado) { 'Visible' } else { 'Collapsed' }
+    $ui.TelaUsuarios.Visibility = if ($qual -eq 'usuarios' -and -not $travado) { 'Visible' } else { 'Collapsed' }
+    if ($travado) { $ui.TravaAviso.Text = ''; $ui.TravaCodigo.Clear(); [void]$ui.TravaCodigo.Focus() }
+    elseif ($qual -eq 'usuarios') { Update-TelaUsuarios; Update-Suporte; Update-NomePc }
     foreach ($par in @(@('NavProgramas', ($qual -in 'programas', 'instalando')), @('NavUsuarios', ($qual -eq 'usuarios')), @('NavPc', ($qual -eq 'pc')))) {
         $aceso = $par[1]
         $ui[$par[0]].Background = Get-Cor $(if ($aceso) { '#FFEEE8' } else { '#00FFFFFF' })
@@ -1081,6 +1157,10 @@ if ($Captura) {
             Save-Tela (Join-Path $Captura 'tela-5-computador.png'); $script:log += "este computador: $($ui.CabPc.Text)"
         }
         elseif ($script:passo -eq 6) {   # usuarios: entradas erradas de proposito, depois a certa
+            Show-Tela 'usuarios'; $script:log += "trava: tela de usuarios fechada = $($ui.TelaUsuarios.Visibility -ne 'Visible'); trava visivel = $($ui.TelaTrava.Visibility -eq 'Visible')"
+            Invoke-Clique $ui.BtTrava; $script:log += "trava sem codigo: $($ui.TravaAviso.Text) | continua fechada = $(-not $script:usuLiberado)"
+            Save-Tela (Join-Path $Captura 'tela-6-trava.png')
+            $ui.TravaCodigo.Password = 'ensaio'; Invoke-Clique $ui.BtTrava; $script:log += "trava com codigo (simulado no ensaio): aberta = $script:usuLiberado"
             $t0 = $relogio.ElapsedMilliseconds; Show-Tela 'usuarios'; $script:log += "usuarios: tela montada em $($relogio.ElapsedMilliseconds - $t0) ms; contas: $($ui.ContasLinhas.Children.Count - 1); so@: $($ui.AdmSituacao.Text)"
             foreach ($u in 'claudio souza', 'administrador', $env:USERNAME, '') { $ui.NovoNome.Text = 'Teste'; $ui.NovoUsuario.Text = $u; Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar ""$u"": $($ui.UsuAviso.Text)" }
             $ui.NovoNome.Text = ''; $ui.NovoUsuario.Text = 'ok'; Invoke-Clique $ui.BtCriarUsuario; $script:log += "criar sem nome: $($ui.UsuAviso.Text)"
@@ -1094,7 +1174,15 @@ if ($Captura) {
                 $script:log += "senha fixa ""$($par[0])"" / ""$($par[1])"": $($ui.SupAviso.Text)"
             }
             $ui.NovoNome.Text = 'Cláudio Souza'
-            Save-Tela (Join-Path $Captura 'tela-6-usuarios.png')
+            Save-Tela (Join-Path $Captura 'tela-7-usuarios.png')
+            $script:log += "nome do computador: $($ui.PcNomeAtual.Text)"
+            foreach ($nomePc in '', 'NOME COM ESPACO', 'AÇÃO-01', '-VALORY', '12345', $env:COMPUTERNAME) {
+                $ui.NovoPcNome.Text = $nomePc; Invoke-Clique $ui.BtRenomear; $script:log += "renomear ""$nomePc"": $($ui.PcNomeAviso.Text) | botao: $($ui.BtRenomear.Content)"
+            }
+            $ui.NovoPcNome.Text = 'valory-sp-01'; Invoke-Clique $ui.BtRenomear; $script:log += "renomear certo, 1o clique: botao virou '$($ui.BtRenomear.Content)'"
+            Invoke-Clique $ui.BtRenomear; $script:log += "renomear certo, 2o clique: $($ui.PcNomeAviso.Text)"
+            $ui.NovoPcNome.Text = 'VALORY-SP-01'; $ui.TelaUsuarios.ScrollToEnd()
+            Save-Tela (Join-Path $Captura 'tela-8-usuarios-fim.png')
         }
         else {
             $ensaio.Stop()
