@@ -17,7 +17,7 @@ $VersaoKit = if (Test-Path -LiteralPath (Join-Path $Kit 'versao.txt')) { (Get-Co
 # Por padrao entra na Completa e na Expressa. Expressa=$false tira da expressa.
 # Opcional=$true: nao entra em nenhuma das duas, so aparece para marcar na Personalizada.
 # Tipo: winget | loja (Microsoft Store) | extra (arquivo em extras\) | msizip | token | mcafee | complemento | tarefa |
-#       limpeza | suporte | fundo | onedrive | dbquieto | atalho   (cada tipo tem o seu trecho no Invoke-Item)
+#       limpeza | suporte | fundo | onedrive | dbquieto | atalho | vpn   (cada tipo tem o seu trecho no Invoke-Item)
 $Catalogo = @(
     @{ Nome = 'Microsoft Office';                  Grupo = 'Escritório e comunicação'; Icone = 'office';        Tipo = 'extra'; Arquivo = 'OfficeSetup.exe'; AppPath = 'WINWORD.EXE' }
     @{ Nome = 'Visual C++ (2012 e 2015+)';         Grupo = 'Componentes técnicos';     Icone = 'vcredist';      Tipo = 'winget'; Id = 'Microsoft.VCRedist.2012.x86', 'Microsoft.VCRedist.2012.x64', 'Microsoft.VCRedist.2015+.x86', 'Microsoft.VCRedist.2015+.x64' }
@@ -53,6 +53,9 @@ $Catalogo = @(
     @{ Nome = 'Atualização automática semanal';    Grupo = 'Valory';                   Icone = 'valory';        Tipo = 'tarefa' }
     @{ Nome = 'Limpeza a cada 3 dias';             Grupo = 'Valory';                   Icone = 'limpeza';       Tipo = 'limpeza' }
     @{ Nome = 'Suporte remoto (RustDesk)';         Grupo = 'Valory';                   Icone = 'rustdesk';      Tipo = 'suporte'; Arquivo = 'rustdesk-1.5.3-x86_64.exe' }
+    # VPN da Valory (sai pelo IP fixo da Vivo em Curitiba, exigencia do Santander): so para quem acessa de fora.
+    # Nao entra em nenhum modo, marcar na lista. Pede o codigo da Valory: o numero do computador vem da planilha.
+    @{ Nome = 'VPN da Valory (IP fixo)';           Grupo = 'Valory';                   Glifo = 'E705';          Tipo = 'vpn'; Opcional = $true }
     # Ajustes do Windows. Plano de fundo: do usuario que roda o instalador. OneDrive: regra do computador todo.
     # Glifo = desenho da fonte de icones do Windows (quando nao ha PNG).
     @{ Nome = 'Plano de fundo Valory';             Grupo = 'Ajustes do Windows';       Icone = 'valory';        Tipo = 'fundo' }
@@ -86,6 +89,10 @@ $JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao 
 $Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
 $NomeTarefa = 'Valory - Atualizar programas'
 $NomeLimpeza = 'Valory - Limpeza do computador'
+# VPN: o servidor e o balanceador ER605 do escritorio de Curitiba, saindo pela Vivo. Nada disto e segredo: sem a chave
+# privada de cada computador (gerada nele e que nunca sai dele) o balanceador nem responde.
+$Vpn = @{ Servico = 'WireGuardTunnel$Valory'; Endpoint = '186.214.203.153:51820'; ChaveServidor = 'Jql2UKrM/vOiCTFwiCzJjf5wTR0ja/ww2VgVINtr9iE='; Pasta = Join-Path $env:ProgramFiles 'WireGuard' }
+$AceVpn = '(A;;LCRPWPRC;;;IU)'   # na ordem em que o Windows devolve (sc sdshow). Quem entra no Windows (Interactive Users) pode ligar, desligar e ver o estado do tunel; nada mais
 $ComandoPerfil = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $env:ProgramData 'Valory\perfil.ps1')`""   # roda em toda entrada no Windows
 $PastaFundos = Join-Path $env:ProgramData 'Valory\planos-de-fundo'   # as 4 imagens ficam aqui em cada computador
 $Saida      = if ($Carregar) { 'Out-Null' } else { 'Out-Host' }   # na tela, a saida do winget nao aparece
@@ -325,6 +332,35 @@ function New-AtalhoInstalador($pasta = [Environment]::GetFolderPath('CommonDeskt
     $lnk.Save()
 }
 
+# VPN: o app do WireGuard so deixa administrador ligar. Por isso o tunel vira um servico que quem entra no Windows pode
+# ligar e desligar (so esse), pelos atalhos "Ligar VPN" / "Desligar VPN" / "Status VPN" (vpn.ps1 mostra o resultado).
+function Get-SdVpn { (@(sc.exe sdshow $Vpn.Servico) | Where-Object { $_ }) -join '' }
+function Test-AcessoVpn { (Get-SdVpn).Contains($AceVpn) }
+function Set-AcessoVpn {   # $true = permissao dada e atalhos prontos
+    $sd = Get-SdVpn
+    if (-not $sd.Contains($AceVpn)) {
+        $novo = if ($sd.Contains('S:')) { $sd.Replace('S:', "${AceVpn}S:") } else { $sd + $AceVpn }
+        sc.exe sdset $Vpn.Servico $novo | Out-Null
+    }
+    $pasta = Join-Path $env:ProgramData 'Valory'
+    New-Item -ItemType Directory -Force $pasta | Out-Null
+    Copy-Item -LiteralPath (Join-Path $Kit 'vpn.ps1') -Destination $pasta -Force
+    $w = New-Object -ComObject WScript.Shell
+    foreach ($a in 'Ligar', 'Desligar', 'Status') {
+        $l = $w.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$a VPN.lnk"))
+        $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+        $l.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$pasta\vpn.ps1`" -Acao $a"
+        $l.IconLocation = (Join-Path $Vpn.Pasta 'wireguard.exe') + ',0'
+        $l.Save()
+    }
+    Test-AcessoVpn
+}
+function Wait-Ate([scriptblock]$cond, [int]$segundos) {
+    $ate = (Get-Date).AddSeconds($segundos)
+    while (-not (& $cond) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 2 }
+    [bool](& $cond)
+}
+
 # Item que so instala pelo pen drive/Drive e cujo arquivo nao esta aqui (ex.: Nitro pela internet)
 function Test-SoPenDrive($it) {
     if ($it.Tipo -ne 'extra') { return $false }
@@ -355,6 +391,7 @@ function Test-JaInstalado($it, $ids) {
         'onedrive'    { return [bool](Test-OneDriveDesligado) }
         'dbquieto'    { $t = @(Get-TarefasDriverBooster); return ($t.Count -gt 0 -and -not ($t | Where-Object { $_.Enabled })) }
         'atalho'      { return (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Instalador Valory.lnk')) }
+        'vpn'         { return [bool](Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) -and (Test-AcessoVpn) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Ligar VPN.lnk')) }
     }
     $false
 }
@@ -416,6 +453,11 @@ function Test-Item($it) {
         'fundo'   { foreach ($n in 1..4) { if (-not (Test-Path -LiteralPath (Join-Path $Kit "fundos\valory-$n.jpg"))) { return "falta fundos\valory-$n.jpg" } } }
         'atalho'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\valory.ico'))) { return 'falta icones\valory.ico' } }
         'perfil'  { if (-not (Test-Path -LiteralPath (Join-Path $Kit 'perfil.ps1'))) { return 'falta o perfil.ps1' } }
+        'vpn'     {
+            if (-not (Test-Path -LiteralPath (Join-Path $Kit 'vpn.ps1'))) { return 'falta o vpn.ps1' }
+            winget show --id WireGuard.WireGuard -e --source winget --accept-source-agreements *> $null
+            if ($LASTEXITCODE -ne 0) { return 'WireGuard.WireGuard nao encontrado' }
+        }
         'suporte' {
             if (-not (Test-Path -LiteralPath (Join-Path $Kit 'icones\suporte.ico'))) { return 'falta icones\suporte.ico' }
             $rel = "extras\$($it.Arquivo)"
@@ -665,6 +707,68 @@ function Invoke-Item($it) {
             New-Item -ItemType Directory -Force $pasta | Out-Null
             Copy-Item -LiteralPath (Join-Path $Kit 'icones\valory.ico') -Destination $pasta -Force
             try { New-AtalhoInstalador; $r.Estado = 'ok' } catch { $r.Estado = 'falhou'; $r.Detalhe = $_.Exception.Message }
+        }
+        'vpn' {
+            # 1) WireGuard; 2) chave gerada AQUI: a privada nunca sai do computador (nem para o registro, nem para a planilha);
+            # 3) a planilha da o endereco 10.66.66.N (com o codigo da Valory) e guarda a chave publica na aba VPN;
+            # 4) tunel "Valory" como servico, comecando desligado; 5) permissao + atalhos (Set-AcessoVpn).
+            # Sempre falta um passo a mao: cadastrar a chave publica no balanceador. Computador que ja tem o tunel so
+            # confere permissao e atalhos: chave nova derrubaria o cadastro que ja funciona.
+            function Falha($msg) { $r.Estado = 'falhou'; $r.Detalhe = $msg; $r }
+            if (-not (Get-Service $Vpn.Servico -ErrorAction SilentlyContinue)) {
+                if (-not $CodigoMcAfee) { $r.Estado = 'pulado'; $r.Detalhe = 'faltou o código da Valory'; $r.Pendente = 'VPN: não instalada, faltou o código da Valory'; return $r }
+                $wg = Join-Path $Vpn.Pasta 'wg.exe'; $app = Join-Path $Vpn.Pasta 'wireguard.exe'
+                if (-not (Test-Path -LiteralPath $wg)) {
+                    winget install --id WireGuard.WireGuard -e --source winget --silent --accept-package-agreements --accept-source-agreements | & $Saida
+                    if (-not (Test-Path -LiteralPath $wg)) { return (Falha 'o WireGuard não instalou') }
+                }
+                $priv = "$(& $wg genkey)".Trim(); $pub = "$($priv | & $wg pubkey)".Trim()
+                if ($pub -notmatch '^[A-Za-z0-9+/]{43}=$') { return (Falha 'não consegui gerar a chave') }
+                $serie = "$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim()
+                if ($serie -match '^(To be filled.*|Default string|System Serial Number|0+|None)?$') { $serie = '' }
+                $fq = Join-Path $env:ProgramData 'Valory\responsavel.txt'
+                $quem = if (Test-Path -LiteralPath $fq) { "$(Get-Content -LiteralPath $fq -TotalCount 1)".Trim() } else { '' }
+                try { $resp = Send-AcaoMcAfee @{ acao = 'vpn-numero'; codigo = "$CodigoMcAfee"; computador = $env:COMPUTERNAME; numeroSerie = $serie; responsavel = $quem; chavePublica = $pub } } catch { $resp = $null }
+                $end = "$($resp.endereco)"
+                if (-not $resp.ok -or $end -notmatch '^10\.66\.66\.([3-9]|[1-9]\d|1\d\d|2[0-4]\d|25[0-4])$') {
+                    return (Falha "a planilha não deu o número da VPN ($(if ($resp) { $resp.erro } else { 'sem internet' }))")
+                }
+                # O gerenciador do WireGuard criptografa o que cai nesta pasta (.conf -> .conf.dpapi, so este computador abre);
+                # o tunel e instalado a partir do criptografado, como o proprio app faz
+                # Antes de gravar a chave: o gerenciador cria a pasta so para SISTEMA e administradores. Se ela nao aparecer,
+                # cria com essa mesma restricao (herdando de Arquivos de Programas, qualquer usuario leria a chave).
+                if (-not (Get-Service WireGuardManager -ErrorAction SilentlyContinue)) { Start-Process $app '/installmanagerservice' }
+                $dir = Join-Path $Vpn.Pasta 'Data\Configurations'
+                if (-not (Wait-Ate { Test-Path -LiteralPath $dir } 25)) {
+                    New-Item -ItemType Directory -Force $dir | Out-Null
+                    icacls.exe (Join-Path $Vpn.Pasta 'Data') /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /Q | Out-Null
+                }
+                $conf = Join-Path $dir 'Valory.conf'; $dpapi = "$conf.dpapi"
+                Remove-Item -LiteralPath $dpapi -Force -ErrorAction SilentlyContinue   # sobra de tentativa anterior (chave que nao vale mais)
+                [IO.File]::WriteAllText($conf, "[Interface]`r`nPrivateKey = $priv`r`nAddress = $end/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $($Vpn.ChaveServidor)`r`nEndpoint = $($Vpn.Endpoint)`r`nAllowedIPs = 0.0.0.0/0, ::/0`r`nPersistentKeepalive = 25`r`n")
+                $priv = $null
+                if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
+                    Restart-Service WireGuardManager -Force -ErrorAction SilentlyContinue   # ao abrir ele confere a pasta
+                    if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
+                        Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue   # a chave privada nao fica aberta no disco
+                        return (Falha 'o WireGuard não protegeu a configuração')
+                    }
+                }
+                [void](Invoke-Processo $app "/installtunnelservice `"$dpapi`"" -Oculto)
+                if (-not (Wait-Ate { [bool](Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) } 30)) { return (Falha 'o túnel não foi criado') }
+                # O WireGuard ja liga o tunel ao criar, e sem o cadastro no balanceador ligado = computador sem internet.
+                # Entao: espera terminar de ligar, desliga e CONFERE; se nao desligar, tira o tunel.
+                [void](Wait-Ate { (Get-Service $Vpn.Servico).Status -notin 'StartPending', 'StopPending' } 30)
+                Stop-Service $Vpn.Servico -Force -ErrorAction SilentlyContinue
+                if (-not (Wait-Ate { (Get-Service $Vpn.Servico).Status -eq 'Stopped' } 30)) {
+                    [void](Invoke-Processo $app '/uninstalltunnelservice Valory' -Oculto)
+                    return (Falha 'o túnel não desligou depois de criado (tirei de novo, para não ficar sem internet)')
+                }
+                sc.exe config $Vpn.Servico start= demand | Out-Null
+                $r.Estado = 'ok'
+                $r.Pendente = "VPN: cadastrar no balanceador o endereço $end/32 com a chave pública $pub (aba VPN da planilha Computadores Valory). Até lá ela liga mas não navega. No WireGuard do administrador, nunca clicar em Desativar (apaga o túnel)"
+            }
+            if (-not (Set-AcessoVpn)) { return (Falha 'não consegui dar a permissão de ligar a VPN (precisa de administrador)') }
         }
         'perfil' {
             # 1) perfil.ps1 em toda entrada no Windows (qualquer usuario, sem administrador);

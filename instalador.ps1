@@ -178,7 +178,7 @@ $xamlTexto = @'
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel Name="LinhaCodigo" Orientation="Horizontal" Visibility="Collapsed">
-                  <TextBlock Text="Código da McAfee" Foreground="#5F6470" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="Código da Valory" Foreground="#5F6470" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBox Name="CodigoMcAfee" Style="{StaticResource Campo}" Width="112" CharacterCasing="Upper" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Button Name="BtInstalar" Style="{StaticResource BtPri}" Margin="16,0,0,0" Padding="20,10" FontSize="14" Content="Instalar"/>
@@ -534,6 +534,8 @@ function Build-Coluna($n) {
 function Complete-Lista {
     $script:linhaFundo = $linhas | Where-Object { $_.It.Tipo -eq 'fundo' } | Select-Object -First 1
     $script:linhaMcAfee = $linhas | Where-Object { $_.It.Tipo -eq 'mcafee' } | Select-Object -First 1
+    $script:linhaVpn = $linhas | Where-Object { $_.It.Tipo -eq 'vpn' } | Select-Object -First 1
+    $script:vpnExiste = [bool](Get-Service 'WireGuardTunnel$Valory' -ErrorAction SilentlyContinue)   # ja tem o tunel: so permissao e atalhos, sem codigo
     if ($linhaFundo) {   # "imagem 1 · trocar": clique abre as 4 miniaturas
         $linhaFundo.Selo.Foreground = Get-Cor '#B5350A'; $linhaFundo.Selo.Cursor = [Windows.Input.Cursors]::Hand
         $linhaFundo.Selo.ToolTip = 'Clique para escolher entre as 4 imagens'
@@ -571,7 +573,8 @@ function Update-Rodape {
     $igualExpressa = $n -gt 0 -and -not ($livres | Where-Object { [bool]$_.Caixa.IsChecked -ne $_.Padrao })
     $igualCompleta = $n -gt 0 -and -not $igualExpressa -and -not ($livres | Where-Object { [bool]$_.Caixa.IsChecked -ne $_.PadraoCompleta })
     Set-Chip $ui.ChipExpressa $igualExpressa; Set-Chip $ui.ChipCompleta $igualCompleta
-    $ui.LinhaCodigo.Visibility = if ($script:precisaCodigo -and $linhaMcAfee -and $linhaMcAfee.Estado -eq 'livre' -and $linhaMcAfee.Caixa.IsChecked) { 'Visible' } else { 'Collapsed' }
+    $pedeVpn = $linhaVpn -and -not $script:vpnExiste -and $linhaVpn.Estado -eq 'livre' -and $linhaVpn.Caixa.IsChecked   # VPN nova: o numero vem da planilha, com o codigo
+    $ui.LinhaCodigo.Visibility = if ($pedeVpn -or ($script:precisaCodigo -and $linhaMcAfee -and $linhaMcAfee.Estado -eq 'livre' -and $linhaMcAfee.Caixa.IsChecked)) { 'Visible' } else { 'Collapsed' }
 }
 function Set-Selecao($qual) {   # 'expressa' | 'completa' | 'nada'
     $script:emLote = $true
@@ -783,15 +786,18 @@ function Start-Fluxo {
     $script:pendFora = @(); $script:codigoMcAfee = ''
     $igualPadrao = -not ($linhas | Where-Object { $_.Estado -eq 'livre' -and [bool]$_.Caixa.IsChecked -ne $_.Padrao })
     $script:nomeModo = if ($igualPadrao) { 'Expressa' } elseif (-not ($linhas | Where-Object { $_.Estado -eq 'livre' -and [bool]$_.Caixa.IsChecked -ne $_.PadraoCompleta })) { 'Completa' } else { 'Personalizada' }
-    if ($script:precisaCodigo -and ($script:fila | Where-Object { $_.Tipo -eq 'mcafee' })) {
+    # McAfee pela internet e VPN nova pedem o codigo da Valory (o mesmo campo)
+    $pedem = @($script:fila | Where-Object { ($_.Tipo -eq 'mcafee' -and $script:precisaCodigo) -or ($_.Tipo -eq 'vpn' -and -not $script:vpnExiste) })
+    if ($pedem) {
         $cod = $ui.CodigoMcAfee.Text.Trim()
+        $nomes = ($pedem | ForEach-Object { if ($_.Tipo -eq 'vpn') { 'a VPN' } else { 'a McAfee' } }) -join ' e '
         if ($script:autoLigado) {   # sem ninguem para digitar: instala o resto e avisa no resumo
-            $script:fila = @($script:fila | Where-Object { $_.Tipo -ne 'mcafee' })
-            $script:pendFora += 'McAfee: não instalada, faltou o código da Valory. Abra o instalador de novo, marque a McAfee e digite o código'
+            $script:fila = @($script:fila | Where-Object { $pedem -notcontains $_ })
+            $script:pendFora += "Não instalei $nomes, faltou o código da Valory. Abra o instalador de novo, marque e digite o código"
         } elseif (-not $cod) {
-            Set-AvisoRodape 'Digite o código da McAfee (peça ao Amarildo) ou desmarque a McAfee.'; [void]$ui.CodigoMcAfee.Focus(); return
+            Set-AvisoRodape "Digite o código da Valory (peça ao Amarildo) ou desmarque $nomes."; [void]$ui.CodigoMcAfee.Focus(); return
         } elseif (-not $Captura) {   # confere em segundo plano; o relogio continua daqui
-            Set-AvisoRodape 'Conferindo o código da McAfee…' '#5F6470'
+            Set-AvisoRodape 'Conferindo o código da Valory…' '#5F6470'
             $script:codTexto = $cod
             $script:codPs = New-SegundoPlano { param($kit, $c) . (Join-Path $kit 'instalar.ps1') -Carregar; Test-CodigoMcAfee $c } @($Kit, $cod)
             $script:codH = $script:codPs.BeginInvoke()
@@ -1083,9 +1089,9 @@ $timer.Add_Tick({
         else {
             Update-Rodape
             Set-AvisoRodape $(switch ($v) {
-                'codigo'  { 'Código da McAfee errado. Confira com o Amarildo, ou desmarque a McAfee.' }
-                'aguarde' { 'Muitas tentativas erradas do código da McAfee: espere 10 minutos.' }
-                default   { 'Sem internet para conferir o código da McAfee. Conecte e clique em Instalar de novo.' }
+                'codigo'  { 'Código da Valory errado. Confira com o Amarildo, ou desmarque a McAfee/VPN.' }
+                'aguarde' { 'Muitas tentativas erradas do código da Valory: espere 10 minutos.' }
+                default   { 'Sem internet para conferir o código da Valory. Conecte e clique em Instalar de novo.' }
             })
         }
     }

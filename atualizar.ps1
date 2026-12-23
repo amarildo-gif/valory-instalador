@@ -24,6 +24,12 @@ try {
 # Se o RustDesk se atualizar sozinho, ele recria o icone dele na Area de Trabalho: fica so o "Suporte Valory".
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'RustDesk.lnk') -Force -ErrorAction SilentlyContinue
 
+# VPN: se uma versao nova do WireGuard refizer o servico do tunel, devolve a quem entra no Windows a permissao de ligar/desligar
+$sdVpn = (@(sc.exe sdshow 'WireGuardTunnel$Valory' 2>$null) | Where-Object { $_ }) -join ''
+if ($sdVpn -like 'D:*' -and -not $sdVpn.Contains('(A;;LCRPWPRC;;;IU)')) {   # mesma permissao do instalar.ps1 ($AceVpn)
+    sc.exe sdset 'WireGuardTunnel$Valory' $(if ($sdVpn.Contains('S:')) { $sdVpn.Replace('S:', '(A;;LCRPWPRC;;;IU)S:') } else { $sdVpn + '(A;;LCRPWPRC;;;IU)' }) | Out-Null
+}
+
 # Resumo para a planilha "Computadores Valory" (so envia; o instalador copia o relatorio.ps1 junto)
 $rel = Join-Path $PSScriptRoot 'relatorio.ps1'
 if (Test-Path -LiteralPath $rel) {
