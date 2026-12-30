@@ -12,7 +12,9 @@ try {
 } catch { $erro = "Erro: $($_.Exception.Message)`n`n" }
 $st = (Get-Service $svc -ErrorAction SilentlyContinue).Status
 $ip = try { Invoke-RestMethod 'https://api.ipify.org' -TimeoutSec 8 } catch { 'sem internet' }
-$ok = ($st -eq 'Running' -and $ip -eq '177.220.134.242')
+# o IP certo e o do nome vpn.valory.com.br (se o IP fixo mudar, troca-se so o nome, sem mexer nos computadores)
+$certo = try { [Net.Dns]::GetHostAddresses('vpn.valory.com.br')[0].IPAddressToString } catch { '' }
+$ok = ($st -eq 'Running' -and $certo -and $ip -eq $certo)
 if ($ok) { $txt = "VPN LIGADA`nIP: $ip (Valory)" }
 elseif ($st -eq 'Running') { $txt = "VPN ligada, mas o IP esta $ip.`nClique em Desligar VPN e avise o suporte." }
 elseif (-not $st) { $txt = "A VPN nao esta instalada neste computador.`nAvise o suporte." }

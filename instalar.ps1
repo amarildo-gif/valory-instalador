@@ -92,7 +92,7 @@ $NomeLimpeza = 'Valory - Limpeza do computador'
 # VPN: o servidor e o balanceador ER605 do escritorio de Curitiba, saindo pelo IP fixo da Ligga (ate 30/12/2026 era a
 # Vivo, 186.214.203.153, que mudou de numero e derrubou a VPN de todos). Nada disto e segredo: sem a chave
 # privada de cada computador (gerada nele e que nunca sai dele) o balanceador nem responde.
-$Vpn = @{ Servico = 'WireGuardTunnel$Valory'; Endpoint = '177.220.134.242:51820'; ChaveServidor = 'Jql2UKrM/vOiCTFwiCzJjf5wTR0ja/ww2VgVINtr9iE='; Pasta = Join-Path $env:ProgramFiles 'WireGuard' }
+$Vpn = @{ Servico = 'WireGuardTunnel$Valory'; Endpoint = 'vpn.valory.com.br:51820'; ChaveServidor = 'Jql2UKrM/vOiCTFwiCzJjf5wTR0ja/ww2VgVINtr9iE='; Pasta = Join-Path $env:ProgramFiles 'WireGuard' }
 $MarcaVpn = Join-Path $env:ProgramData 'Valory\vpn-endereco.txt'   # para qual endereco o tunel deste computador aponta (o instalador grava)
 $AceVpn = '(A;;LCRPWPRC;;;IU)'   # na ordem em que o Windows devolve (sc sdshow). Quem entra no Windows (Interactive Users) pode ligar, desligar e ver o estado do tunel; nada mais
 $ComandoPerfil = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $env:ProgramData 'Valory\perfil.ps1')`""   # roda em toda entrada no Windows
@@ -359,6 +359,16 @@ function Set-AcessoVpn {   # $true = permissao dada e atalhos prontos
 }
 function Test-EnderecoVpn { (Test-Path -LiteralPath $MarcaVpn) -and ("$(Get-Content -LiteralPath $MarcaVpn -TotalCount 1)".Trim() -eq $Vpn.Endpoint) }
 function Set-MarcaVpn { New-Item -ItemType Directory -Force (Split-Path $MarcaVpn) | Out-Null; Set-Content -LiteralPath $MarcaVpn -Value $Vpn.Endpoint }
+# A configuracao protegida (.dpapi) pertence so ao SISTEMA: nem o administrador apaga ou renomeia ("Acesso negado").
+# Entao o administrador assume a posse antes de mover. Devolve se o arquivo saiu do lugar.
+function Move-ConfigVpn([string]$de, [string]$para) {
+    if (-not (Test-Path -LiteralPath $de)) { return $true }
+    takeown.exe /f $de /a 2>&1 | Out-Null
+    icacls.exe $de /grant '*S-1-5-32-544:F' 2>&1 | Out-Null
+    Remove-Item -LiteralPath $para -Force -ErrorAction SilentlyContinue
+    Move-Item -LiteralPath $de -Destination $para -Force -ErrorAction SilentlyContinue
+    -not (Test-Path -LiteralPath $de)
+}
 # Tunel que ja existe apontando para o endereco antigo: troca SO o endereco. A chave e o numero 10.66.66.N continuam os
 # mesmos (o cadastro no balanceador segue valendo) e o servico nao e recriado (permissao e atalhos ficam como estao).
 # A configuracao guardada so o WireGuard abre; entao liga o tunel um instante, le dele a chave e o numero, desliga e
@@ -379,15 +389,16 @@ function Repair-EnderecoVpn {   # devolve '' se deu certo, ou o motivo da falha
     Stop-Service $Vpn.Servico -Force -ErrorAction SilentlyContinue
     if (-not (Wait-Ate { (Get-Service $Vpn.Servico).Status -eq 'Stopped' } 30)) { return 'a VPN não desligou; reinicie o computador e rode de novo' }
     if ($priv -notmatch '^[A-Za-z0-9+/]{43}=$' -or $end -notmatch '^10\.66\.66\.\d{1,3}$') { return 'não consegui ler a chave e o número da VPN deste computador' }
-    Remove-Item -LiteralPath $velha -Force -ErrorAction SilentlyContinue
-    Rename-Item -LiteralPath $dpapi -NewName (Split-Path $velha -Leaf)
+    Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue   # sobra aberta de tentativa anterior
+    if (-not (Move-ConfigVpn $dpapi $velha)) { return 'o Windows não deixou trocar a configuração antiga da VPN' }
+    if (-not (Get-Service WireGuardManager -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $Vpn.Pasta 'wireguard.exe') '/installmanagerservice'; [void](Wait-Ate { (Get-Service WireGuardManager -ErrorAction SilentlyContinue).Status -eq 'Running' } 30) }
     [IO.File]::WriteAllText($conf, "[Interface]`r`nPrivateKey = $priv`r`nAddress = $end/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $($Vpn.ChaveServidor)`r`nEndpoint = $($Vpn.Endpoint)`r`nAllowedIPs = 0.0.0.0/0, ::/0`r`nPersistentKeepalive = 25`r`n")
     $priv = $null
     if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
         Restart-Service WireGuardManager -Force -ErrorAction SilentlyContinue   # ao abrir ele confere a pasta
         if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
             Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue   # a chave privada nao fica aberta no disco
-            Rename-Item -LiteralPath $velha -NewName (Split-Path $dpapi -Leaf)
+            [void](Move-ConfigVpn $velha $dpapi)
             return 'o WireGuard não protegeu a configuração nova (a antiga foi mantida)'
         }
     }
@@ -786,7 +797,8 @@ function Invoke-Item($it) {
                     icacls.exe (Join-Path $Vpn.Pasta 'Data') /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /Q | Out-Null
                 }
                 $conf = Join-Path $dir 'Valory.conf'; $dpapi = "$conf.dpapi"
-                Remove-Item -LiteralPath $dpapi -Force -ErrorAction SilentlyContinue   # sobra de tentativa anterior (chave que nao vale mais)
+                # sobra de tentativa anterior (chave que nao vale mais): se ficar, o tunel nasce com a configuracao velha
+                if (-not (Move-ConfigVpn $dpapi "$dpapi.antiga")) { return (Falha 'o Windows não deixou tirar a configuração antiga da VPN') }
                 [IO.File]::WriteAllText($conf, "[Interface]`r`nPrivateKey = $priv`r`nAddress = $end/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $($Vpn.ChaveServidor)`r`nEndpoint = $($Vpn.Endpoint)`r`nAllowedIPs = 0.0.0.0/0, ::/0`r`nPersistentKeepalive = 25`r`n")
                 $priv = $null
                 if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
