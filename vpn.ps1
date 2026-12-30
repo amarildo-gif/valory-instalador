@@ -12,7 +12,7 @@ try {
 } catch { $erro = "Erro: $($_.Exception.Message)`n`n" }
 $st = (Get-Service $svc -ErrorAction SilentlyContinue).Status
 $ip = try { Invoke-RestMethod 'https://api.ipify.org' -TimeoutSec 8 } catch { 'sem internet' }
-$ok = ($st -eq 'Running' -and $ip -eq '186.214.203.153')
+$ok = ($st -eq 'Running' -and $ip -eq '177.220.134.242')
 if ($ok) { $txt = "VPN LIGADA`nIP: $ip (Valory)" }
 elseif ($st -eq 'Running') { $txt = "VPN ligada, mas o IP esta $ip.`nClique em Desligar VPN e avise o suporte." }
 elseif (-not $st) { $txt = "A VPN nao esta instalada neste computador.`nAvise o suporte." }

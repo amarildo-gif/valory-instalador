@@ -89,9 +89,11 @@ $JaTinha    = -1978335189, -1978335135, -1978334963   # winget: sem atualizacao 
 $Reiniciar  = -1978334967, -1978334966                # winget: instalou, falta reiniciar
 $NomeTarefa = 'Valory - Atualizar programas'
 $NomeLimpeza = 'Valory - Limpeza do computador'
-# VPN: o servidor e o balanceador ER605 do escritorio de Curitiba, saindo pela Vivo. Nada disto e segredo: sem a chave
+# VPN: o servidor e o balanceador ER605 do escritorio de Curitiba, saindo pelo IP fixo da Ligga (ate 30/12/2026 era a
+# Vivo, 186.214.203.153, que mudou de numero e derrubou a VPN de todos). Nada disto e segredo: sem a chave
 # privada de cada computador (gerada nele e que nunca sai dele) o balanceador nem responde.
-$Vpn = @{ Servico = 'WireGuardTunnel$Valory'; Endpoint = '186.214.203.153:51820'; ChaveServidor = 'Jql2UKrM/vOiCTFwiCzJjf5wTR0ja/ww2VgVINtr9iE='; Pasta = Join-Path $env:ProgramFiles 'WireGuard' }
+$Vpn = @{ Servico = 'WireGuardTunnel$Valory'; Endpoint = '177.220.134.242:51820'; ChaveServidor = 'Jql2UKrM/vOiCTFwiCzJjf5wTR0ja/ww2VgVINtr9iE='; Pasta = Join-Path $env:ProgramFiles 'WireGuard' }
+$MarcaVpn = Join-Path $env:ProgramData 'Valory\vpn-endereco.txt'   # para qual endereco o tunel deste computador aponta (o instalador grava)
 $AceVpn = '(A;;LCRPWPRC;;;IU)'   # na ordem em que o Windows devolve (sc sdshow). Quem entra no Windows (Interactive Users) pode ligar, desligar e ver o estado do tunel; nada mais
 $ComandoPerfil = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $env:ProgramData 'Valory\perfil.ps1')`""   # roda em toda entrada no Windows
 $PastaFundos = Join-Path $env:ProgramData 'Valory\planos-de-fundo'   # as 4 imagens ficam aqui em cada computador
@@ -355,6 +357,45 @@ function Set-AcessoVpn {   # $true = permissao dada e atalhos prontos
     }
     Test-AcessoVpn
 }
+function Test-EnderecoVpn { (Test-Path -LiteralPath $MarcaVpn) -and ("$(Get-Content -LiteralPath $MarcaVpn -TotalCount 1)".Trim() -eq $Vpn.Endpoint) }
+function Set-MarcaVpn { New-Item -ItemType Directory -Force (Split-Path $MarcaVpn) | Out-Null; Set-Content -LiteralPath $MarcaVpn -Value $Vpn.Endpoint }
+# Tunel que ja existe apontando para o endereco antigo: troca SO o endereco. A chave e o numero 10.66.66.N continuam os
+# mesmos (o cadastro no balanceador segue valendo) e o servico nao e recriado (permissao e atalhos ficam como estao).
+# A configuracao guardada so o WireGuard abre; entao liga o tunel um instante, le dele a chave e o numero, desliga e
+# grava a configuracao nova. A antiga fica guardada ate a nova estar pronta: se algo falhar, volta como estava.
+function Repair-EnderecoVpn {   # devolve '' se deu certo, ou o motivo da falha
+    $wg = Join-Path $Vpn.Pasta 'wg.exe'
+    $dir = Join-Path $Vpn.Pasta 'Data\Configurations'; $conf = Join-Path $dir 'Valory.conf'; $dpapi = "$conf.dpapi"; $velha = "$dpapi.antiga"
+    if (-not (Test-Path -LiteralPath $wg) -or -not (Test-Path -LiteralPath $dpapi)) { return 'não achei a configuração da VPN deste computador' }
+    $estava = (Get-Service $Vpn.Servico).Status -eq 'Running'
+    $priv = ''; $end = ''
+    try {
+        if (-not $estava) { Start-Service $Vpn.Servico -ErrorAction Stop }
+        [void](Wait-Ate { (Get-Service $Vpn.Servico).Status -eq 'Running' } 30)
+        [void](Wait-Ate { [bool](Get-NetIPAddress -InterfaceAlias 'Valory' -AddressFamily IPv4 -ErrorAction SilentlyContinue) } 15)
+        $priv = "$(& $wg show Valory private-key)".Trim()
+        $end = "$(@(Get-NetIPAddress -InterfaceAlias 'Valory' -AddressFamily IPv4 -ErrorAction SilentlyContinue)[0].IPAddress)"
+    } catch { }
+    Stop-Service $Vpn.Servico -Force -ErrorAction SilentlyContinue
+    if (-not (Wait-Ate { (Get-Service $Vpn.Servico).Status -eq 'Stopped' } 30)) { return 'a VPN não desligou; reinicie o computador e rode de novo' }
+    if ($priv -notmatch '^[A-Za-z0-9+/]{43}=$' -or $end -notmatch '^10\.66\.66\.\d{1,3}$') { return 'não consegui ler a chave e o número da VPN deste computador' }
+    Remove-Item -LiteralPath $velha -Force -ErrorAction SilentlyContinue
+    Rename-Item -LiteralPath $dpapi -NewName (Split-Path $velha -Leaf)
+    [IO.File]::WriteAllText($conf, "[Interface]`r`nPrivateKey = $priv`r`nAddress = $end/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $($Vpn.ChaveServidor)`r`nEndpoint = $($Vpn.Endpoint)`r`nAllowedIPs = 0.0.0.0/0, ::/0`r`nPersistentKeepalive = 25`r`n")
+    $priv = $null
+    if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
+        Restart-Service WireGuardManager -Force -ErrorAction SilentlyContinue   # ao abrir ele confere a pasta
+        if (-not (Wait-Ate { Test-Path -LiteralPath $dpapi } 25)) {
+            Remove-Item -LiteralPath $conf -Force -ErrorAction SilentlyContinue   # a chave privada nao fica aberta no disco
+            Rename-Item -LiteralPath $velha -NewName (Split-Path $dpapi -Leaf)
+            return 'o WireGuard não protegeu a configuração nova (a antiga foi mantida)'
+        }
+    }
+    Remove-Item -LiteralPath $velha -Force -ErrorAction SilentlyContinue
+    Set-MarcaVpn
+    if ($estava) { Start-Service $Vpn.Servico -ErrorAction SilentlyContinue }
+    ''
+}
 function Wait-Ate([scriptblock]$cond, [int]$segundos) {
     $ate = (Get-Date).AddSeconds($segundos)
     while (-not (& $cond) -and (Get-Date) -lt $ate) { Start-Sleep -Seconds 2 }
@@ -391,7 +432,7 @@ function Test-JaInstalado($it, $ids) {
         'onedrive'    { return [bool](Test-OneDriveDesligado) }
         'dbquieto'    { $t = @(Get-TarefasDriverBooster); return ($t.Count -gt 0 -and -not ($t | Where-Object { $_.Enabled })) }
         'atalho'      { return (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Instalador Valory.lnk')) }
-        'vpn'         { return [bool](Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) -and (Test-AcessoVpn) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Ligar VPN.lnk')) }
+        'vpn'         { return [bool](Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) -and (Test-AcessoVpn) -and (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Ligar VPN.lnk')) -and (Test-EnderecoVpn) }
     }
     $false
 }
@@ -713,7 +754,8 @@ function Invoke-Item($it) {
             # 3) a planilha da o endereco 10.66.66.N (com o codigo da Valory) e guarda a chave publica na aba VPN;
             # 4) tunel "Valory" como servico, comecando desligado; 5) permissao + atalhos (Set-AcessoVpn).
             # Sempre falta um passo a mao: cadastrar a chave publica no balanceador. Computador que ja tem o tunel so
-            # confere permissao e atalhos: chave nova derrubaria o cadastro que ja funciona.
+            # confere permissao e atalhos: chave nova derrubaria o cadastro que ja funciona. Se o tunel ainda aponta para
+            # o endereco antigo, troca so o endereco (Repair-EnderecoVpn).
             function Falha($msg) { $r.Estado = 'falhou'; $r.Detalhe = $msg; $r }
             if (-not (Get-Service $Vpn.Servico -ErrorAction SilentlyContinue)) {
                 if (-not $CodigoMcAfee) { $r.Estado = 'pulado'; $r.Detalhe = 'faltou o código da Valory'; $r.Pendente = 'VPN: não instalada, faltou o código da Valory'; return $r }
@@ -765,8 +807,13 @@ function Invoke-Item($it) {
                     return (Falha 'o túnel não desligou depois de criado (tirei de novo, para não ficar sem internet)')
                 }
                 sc.exe config $Vpn.Servico start= demand | Out-Null
+                Set-MarcaVpn
                 $r.Estado = 'ok'
                 $r.Pendente = "VPN: cadastrar no balanceador o endereço $end/32 com a chave pública $pub (aba VPN da planilha Computadores Valory). Até lá ela liga mas não navega. No WireGuard do administrador, nunca clicar em Desativar (apaga o túnel)"
+            } elseif (-not (Test-EnderecoVpn)) {
+                $erro = Repair-EnderecoVpn
+                if ($erro) { return (Falha "não troquei o endereço da VPN: $erro") }
+                $r.Estado = 'ok'; $r.Detalhe = 'endereço da VPN trocado para o IP fixo novo'
             }
             if (-not (Set-AcessoVpn)) { return (Falha 'não consegui dar a permissão de ligar a VPN (precisa de administrador)') }
         }
