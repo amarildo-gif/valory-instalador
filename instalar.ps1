@@ -768,6 +768,19 @@ function Invoke-Item($it) {
             # confere permissao e atalhos: chave nova derrubaria o cadastro que ja funciona. Se o tunel ainda aponta para
             # o endereco antigo, troca so o endereco (Repair-EnderecoVpn).
             function Falha($msg) { $r.Estado = 'falhou'; $r.Detalhe = $msg; $r }
+            # O tunel sumiu mas a configuracao protegida (com a chave JA cadastrada no balanceador) continua no computador:
+            # recoloca o tunel a partir dela. Chave nova so quando nao ha configuracao nenhuma. (Em usuario administrador,
+            # Sair do WireGuard pelo icone perto do relogio apaga o tunel e o gerenciador; a configuracao fica.)
+            $guardada = Join-Path $Vpn.Pasta 'Data\Configurations\Valory.conf.dpapi'
+            if (-not (Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $guardada)) {
+                [void](Invoke-Processo (Join-Path $Vpn.Pasta 'wireguard.exe') "/installtunnelservice `"$guardada`"" -Oculto)
+                if (-not (Wait-Ate { [bool](Get-Service $Vpn.Servico -ErrorAction SilentlyContinue) } 30)) { return (Falha 'não consegui recolocar a VPN que já existia neste computador') }
+                [void](Wait-Ate { (Get-Service $Vpn.Servico).Status -notin 'StartPending', 'StopPending' } 30)
+                Stop-Service $Vpn.Servico -Force -ErrorAction SilentlyContinue
+                if (-not (Wait-Ate { (Get-Service $Vpn.Servico).Status -eq 'Stopped' } 30)) { return (Falha 'a VPN recolocada não desligou; reinicie o computador e rode de novo') }
+                sc.exe config $Vpn.Servico start= demand | Out-Null
+                $r.Estado = 'ok'; $r.Detalhe = 'VPN recolocada com a chave que já estava cadastrada'
+            }
             if (-not (Get-Service $Vpn.Servico -ErrorAction SilentlyContinue)) {
                 if (-not $CodigoMcAfee) { $r.Estado = 'pulado'; $r.Detalhe = 'faltou o código da Valory'; $r.Pendente = 'VPN: não instalada, faltou o código da Valory'; return $r }
                 $wg = Join-Path $Vpn.Pasta 'wg.exe'; $app = Join-Path $Vpn.Pasta 'wireguard.exe'

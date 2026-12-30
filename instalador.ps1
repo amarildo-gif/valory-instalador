@@ -535,7 +535,7 @@ function Complete-Lista {
     $script:linhaFundo = $linhas | Where-Object { $_.It.Tipo -eq 'fundo' } | Select-Object -First 1
     $script:linhaMcAfee = $linhas | Where-Object { $_.It.Tipo -eq 'mcafee' } | Select-Object -First 1
     $script:linhaVpn = $linhas | Where-Object { $_.It.Tipo -eq 'vpn' } | Select-Object -First 1
-    $script:vpnExiste = [bool](Get-Service 'WireGuardTunnel$Valory' -ErrorAction SilentlyContinue)   # ja tem o tunel: so permissao e atalhos, sem codigo
+    $script:vpnExiste = [bool](Get-Service 'WireGuardTunnel$Valory' -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'WireGuard\Data\Configurations\Valory.conf.dpapi'))   # ja tem o tunel: so permissao e atalhos, sem codigo
     if ($linhaFundo) {   # "imagem 1 · trocar": clique abre as 4 miniaturas
         $linhaFundo.Selo.Foreground = Get-Cor '#B5350A'; $linhaFundo.Selo.Cursor = [Windows.Input.Cursors]::Hand
         $linhaFundo.Selo.ToolTip = 'Clique para escolher entre as 4 imagens'
